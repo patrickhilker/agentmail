@@ -29,7 +29,7 @@ Only mail to active identities is shown. A retired address can never be created 
    `ki-mailer --json wait --to <address> --timeout 120`
    (optionally `--from <sender text>` or `--subject <text>`).
 3. Use `codes[0].value` for a verification code, or the link with `kind: "verification"` (or `"magic"` / `"reset"`).
-4. Exit code 3 means nothing arrived in time: request a new code if the service offers it and wait again. `wait` only returns mail you have not read yet, newest first, so you never get an old code.
+4. Exit code 3 means nothing arrived in time: request a new code if the service offers it and wait again. `wait` only returns mail you have not read yet, newest first. If a code is rejected, a late mail with an older code may have arrived in between: compare its `date` with the time you requested the code and wait again.
 
 Mail in the spam folder is included automatically (`folder: "junk"`).
 
