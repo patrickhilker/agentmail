@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Start test mail server
+        # Started early so the image pull overlaps with the dependency install.
+        run: docker compose -f tests/integration/docker-compose.yml up -d
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check generated file is up to date
+        run: pnpm embed && git diff --exit-code src/generated.ts
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      - name: Wait for test mail server
+        run: docker compose -f tests/integration/docker-compose.yml up -d --wait
+
+      - run: pnpm test:integration
+
+      - run: pnpm build
+
+      - name: Smoke test the bundle
+        run: |
+          mkdir -p /tmp/kim && cp dist/cli.mjs /tmp/kim/ki-mailer.mjs
+          test "$(node /tmp/kim/ki-mailer.mjs --version)" = "$(node -p 'require("./package.json").version')"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ki-mailer
+          path: |
+            dist/cli.mjs
+            skill/SKILL.md
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ki-mailer
+          path: artifact
+
+      - name: Check tag matches package version
+        run: test "${GITHUB_REF_NAME#v}" = "$(node -p 'require("./package.json").version')"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp artifact/dist/cli.mjs ki-mailer.mjs
+          cp artifact/skill/SKILL.md SKILL.md
+          gh release create "$GITHUB_REF_NAME" ki-mailer.mjs SKILL.md --title "$GITHUB_REF_NAME" --generate-notes

@@ -12,9 +12,12 @@ import { getThread, listInbox, readMessage, saveAttachments } from "./messages.t
 import { waitFor, watch } from "./wait.ts";
 import { createSmtpTransport, sendMail } from "./send.ts";
 import { readFile } from "node:fs/promises";
-import { VERSION } from "./version.ts";
+import { defaultSkillDir, installSkill } from "./skill.ts";
+import { autoUpdate, defaultDeps, isSourceCheckout, performUpdate } from "./update.ts";
+import { VERSION } from "./generated.ts";
 
 let loadedConfig: Config | undefined;
+let skipAutoUpdate = false;
 
 async function withSession<T>(fn: (s: Session) => Promise<T>): Promise<T> {
   loadedConfig = await loadConfig();
@@ -204,6 +207,34 @@ export function buildProgram(): Command {
       emit(files, () => (files.length ? files.join("\n") : "no attachments"), jsonFlag(cmd));
     });
 
+  program
+    .command("skill")
+    .description("Claude Code skill")
+    .command("install")
+    .description("install the ki-mailer skill for Claude Code")
+    .option("--dir <dir>", "skills directory", defaultSkillDir())
+    .action(async (opts: { dir: string }, cmd: Command) => {
+      const path = await installSkill(opts.dir);
+      emit({ installed: path }, () => `installed ${path}`, jsonFlag(cmd));
+    });
+
+  program
+    .command("update")
+    .description("update ki-mailer to the latest GitHub release")
+    .action(async (_opts: unknown, cmd: Command) => {
+      skipAutoUpdate = true;
+      const deps = await defaultDeps(VERSION);
+      if (await isSourceCheckout(deps.installPath)) {
+        throw new UserError("running from a source checkout; update with 'git pull && pnpm install && pnpm build'");
+      }
+      const result = await performUpdate(deps);
+      emit(
+        result,
+        () => (result.updated ? `updated from ${result.from} to ${result.to}` : `already up to date (${result.from})`),
+        jsonFlag(cmd),
+      );
+    });
+
   const config = program.command("config").description("configuration");
   config
     .command("check")
@@ -246,6 +277,7 @@ export async function main(argv: string[]): Promise<number> {
   const program = buildProgram();
   try {
     await program.parseAsync(argv);
+    if (!skipAutoUpdate) await autoUpdate(loadedConfig?.autoUpdate ?? "install", VERSION);
     return ExitCode.ok;
   } catch (e) {
     if (e instanceof CommanderError) {

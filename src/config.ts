@@ -16,6 +16,7 @@ export interface Config {
   reservedLocalparts: string[];
   waitLookbackSeconds: number;
   appendSent: boolean;
+  autoUpdate: "install" | "notify" | "off";
 }
 
 export class ConfigError extends Error {
@@ -61,6 +62,7 @@ const schema = z.object({
   reservedLocalparts: z.array(z.string()).default(DEFAULT_RESERVED_LOCALPARTS),
   waitLookbackSeconds: z.number().int().nonnegative().default(300),
   appendSent: z.boolean().default(true),
+  autoUpdate: z.enum(["install", "notify", "off"]).default("install"),
 });
 
 export function parseConfig(toml: string, env: Env): Config {
@@ -97,6 +99,7 @@ export function parseConfig(toml: string, env: Env): Config {
     reservedLocalparts: c.reservedLocalparts,
     waitLookbackSeconds: c.waitLookbackSeconds,
     appendSent: c.appendSent,
+    autoUpdate: c.autoUpdate,
   };
 }
 

@@ -33,3 +33,7 @@ perIdentityPerHour = 20
 
 # waitLookbackSeconds = 300
 # appendSent = true   # set false if your provider stores SMTP-sent mail in Sent itself
+
+# Updates: "install" (default) installs new releases automatically (checked at most once a day),
+# "notify" only prints a hint, "off" disables the check. Manual update: ki-mailer update
+# autoUpdate = "install"

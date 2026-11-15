@@ -15,6 +15,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     reservedLocalparts: DEFAULT_RESERVED_LOCALPARTS,
     waitLookbackSeconds: 300,
     appendSent: true,
+    autoUpdate: "off",
     ...overrides,
   };
 }
