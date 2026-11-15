@@ -172,6 +172,8 @@ export function buildProgram(): Command {
     .option("--identity <address>", "only mail to this identity")
     .option("--all", "include mail to addresses that are no identity")
     .action(async (opts: { identity?: string; all?: boolean }, cmd: Command) => {
+      // Long-running; don't delay the exit after Ctrl-C with an update check.
+      skipAutoUpdate = true;
       loadedConfig = await loadConfig();
       const json = jsonFlag(cmd);
       const ctrl = new AbortController();

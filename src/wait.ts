@@ -38,8 +38,9 @@ async function openWatcher(config: Config, path: string, onExists: () => void): 
 
 async function findNewest(s: Session, c: WaitCriteria, notBefore: number): Promise<string | null> {
   const candidates: { id: string; time: number }[] = [];
+  const to = c.to.trim().toLowerCase();
   const query: SearchObject = {
-    ...recipientQuery(c.to.trim().toLowerCase()),
+    ...recipientQuery(to),
     ...unreadQuery(s),
     since: new Date(notBefore - DAY_MS),
   };
@@ -50,7 +51,9 @@ async function findNewest(s: Session, c: WaitCriteria, notBefore: number): Promi
     await withMailbox(s, path, async (box) => {
       const uids = await searchUids(s, query);
       if (!uids.length) return;
-      for (const m of await s.client.fetchAll(uids.join(","), { uid: true, internalDate: true }, { uid: true })) {
+      for (const m of await s.client.fetchAll(uids.join(","), SUMMARY_QUERY, { uid: true })) {
+        // SEARCH TO/CC/HEADER match substrings ("info@" also hits "shopinfo@"); require the exact address.
+        if (!recipientsOf(m).includes(to)) continue;
         const time = m.internalDate ? new Date(m.internalDate).getTime() : 0;
         if (time < notBefore) continue;
         candidates.push({ id: encodeId({ role, uid: m.uid, uidValidity: box.uidValidity }), time });
@@ -68,14 +71,21 @@ export async function waitFor(config: Config, c: WaitCriteria): Promise<MessageD
   const s = await openSession(config);
   const watchers: ImapFlow[] = [];
   let wake: () => void = () => undefined;
-  const signal = () => wake();
+  // Set by every "exists" event, so an event arriving during a search is not lost.
+  let dirty = false;
+  const signal = () => {
+    dirty = true;
+    wake();
+  };
   try {
     for (const { path } of watchedFolders(s)) watchers.push(await openWatcher(config, path, signal));
     for (;;) {
+      dirty = false;
       const id = await findNewest(s, c, notBefore);
       if (id) return await readMessage(s, id, { markRead: true, full: false });
       const remaining = deadline - Date.now();
       if (remaining <= 0) return null;
+      if (dirty) continue;
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, Math.min(remaining, RECHECK_MS));
         wake = () => {
@@ -103,7 +113,15 @@ export async function watch(
   onMessage: (m: MessageSummary) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const s = await openSession(config);
+  let s = await openSession(config);
+  // The shared fetch session may die (network blip, server restart); reopen it on demand.
+  const session = async (): Promise<Session> => {
+    if (!s.client.usable) {
+      await closeSession(s);
+      s = await openSession(config);
+    }
+    return s;
+  };
   const identity = opts.identity?.trim().toLowerCase();
   const folders: FolderWatch[] = [];
   for (const { role, path } of watchedFolders(s)) {
@@ -115,6 +133,7 @@ export async function watch(
   const processFolder = (f: FolderWatch) => {
     chain = chain.then(async () => {
       if (signal.aborted) return;
+      const s = await session();
       const active = await activeAddresses(s);
       await withMailbox(s, f.path, async (box) => {
         // "N:*" also returns the newest message when N is past the end; filtered below.
@@ -144,7 +163,9 @@ export async function watch(
         backoff = 1000;
         await processFolder(f);
         await new Promise<void>((resolve) => {
-          client?.once("close", () => resolve());
+          // The connection may already be gone (close fired during the initial fetch).
+          if (!client?.usable) return resolve();
+          client.once("close", () => resolve());
           signal.addEventListener("abort", () => resolve(), { once: true });
         });
       } catch (e) {

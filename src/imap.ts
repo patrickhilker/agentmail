@@ -31,6 +31,9 @@ export function createClient(config: Config, opts: { autoIdleDelay?: number } = 
     auth: { user: config.account.user, pass: config.account.password },
     logger: false,
     clientInfo: { name: "ki-mailer" },
+    // Fail fast instead of imapflow's 90 s default when a host is unreachable or silent.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
     ...(opts.autoIdleDelay === undefined ? {} : { autoIdleDelay: opts.autoIdleDelay }),
   });
   // Errors surface through the awaited calls; avoid crashing on the event.

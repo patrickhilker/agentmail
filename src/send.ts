@@ -42,6 +42,8 @@ export function createSmtpTransport(config: Config): Transporter {
     port: config.smtp.port,
     secure: config.smtp.secure,
     auth: { user: config.account.user, pass: config.account.password },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
   });
 }
 

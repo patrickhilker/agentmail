@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createIdentity } from "../../src/identities.ts";
@@ -62,6 +63,14 @@ describe("waitFor", () => {
     expect(m?.subject).toBe("Verify your ACCOUNT");
   });
 
+  it("does not return mail for an identity that merely contains the address", async () => {
+    await createIdentity(s, { local: "info", purpose: "a" });
+    await createIdentity(s, { local: "shopinfo", purpose: "b" });
+    const uid = await deliver(mail({ to: "shopinfo@example.test", subject: "not yours" }));
+    expect(await waitFor(testConfig(), { ...crit, to: "info@example.test", timeoutSeconds: 2 })).toBeNull();
+    expect((await flagsOf("INBOX", uid)).has("$AgentRead")).toBe(false);
+  });
+
   it("returns null after timeout", async () => {
     expect(await waitFor(testConfig(), { ...crit, timeoutSeconds: 2 })).toBeNull();
   });
@@ -81,5 +90,19 @@ describe("watch", () => {
     ctrl.abort();
     await running;
     expect(seen.map((m) => m.subject).sort()).toEqual(["one", "two"]);
+  });
+
+  it("keeps delivering after the server drops all connections", async () => {
+    const seen: MessageSummary[] = [];
+    const ctrl = new AbortController();
+    const running = watch(testConfig(), { all: false }, (m) => seen.push(m), ctrl.signal);
+    await sleep(1000);
+    execFileSync("docker", ["compose", "-f", "tests/integration/docker-compose.yml", "exec", "-T", "dovecot", "doveadm", "kick", "agent@example.test"]);
+    await sleep(3000);
+    await deliver(mail({ to: ME, subject: "after reconnect" }));
+    for (let i = 0; i < 75 && seen.length < 1; i++) await sleep(200);
+    ctrl.abort();
+    await running;
+    expect(seen.map((m) => m.subject)).toEqual(["after reconnect"]);
   });
 });

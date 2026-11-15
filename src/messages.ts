@@ -105,7 +105,8 @@ export function summarize(
     to: toAddresses(m.envelope?.to),
     subject: m.envelope?.subject ?? "",
     identity: matchIdentity(candidates, active),
-    read: m.flags?.has(s.readKeyword) ?? false,
+    // Mail the agents sent themselves never counts as unread.
+    read: role === "sent" || (m.flags?.has(s.readKeyword) ?? false),
     hasAttachments: hasAttachment(m.bodyStructure),
   };
 }
@@ -253,7 +254,10 @@ export async function getThread(s: Session, id: string): Promise<MessageSummary[
         }
         const fresh = [...uids].filter((uid) => !seen.has(encodeId({ role, uid, uidValidity: box.uidValidity })));
         if (!fresh.length) return;
+        const wanted = new Set(batch);
         for (const m of await s.client.fetchAll(fresh.join(","), query, { uid: true })) {
+          // Server-side header search is substring/fuzzy; keep only exact id matches.
+          if (!threadIds(m).some((x) => wanted.has(x))) continue;
           const summary = summarize(s, m, role, box.uidValidity, active);
           seen.set(summary.id, { summary, msg: m });
           pending.push(...threadIds(m));

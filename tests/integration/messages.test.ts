@@ -112,13 +112,15 @@ describe("getThread", () => {
       "INBOX",
       new Date("2026-11-03T10:00:00Z"),
     );
-    await deliver(mail({ to: ME, subject: "unrelated" }));
+    // The server's header search is fuzzy: "<a@remote.example>" also matches this id.
+    await deliver(mail({ to: ME, subject: "unrelated", messageId: "<xa@remote.example>", headers: { References: "<zb@example.test>" } }));
     const list = await listInbox(s, base);
     const c = list.find((m) => m.subject === "Re: Re: Q");
     const a = list.find((m) => m.subject === "Q");
     if (!c || !a) throw new Error("missing");
     expect((await getThread(s, c.id)).map((m) => m.subject)).toEqual(["Q", "Re: Q", "Re: Re: Q"]);
     expect((await getThread(s, a.id)).map((m) => m.folder)).toEqual(["inbox", "sent", "inbox"]);
+    expect((await getThread(s, a.id)).find((m) => m.folder === "sent")?.read).toBe(true);
   });
 });
 

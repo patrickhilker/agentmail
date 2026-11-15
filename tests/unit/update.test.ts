@@ -104,3 +104,17 @@ describe("performUpdate", () => {
     expect(await readFile(d.installPath, "utf8")).toContain("0.1.0");
   });
 });
+
+describe("timeouts", () => {
+  const hanging: typeof fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    });
+
+  it("gives up on a hanging release check after checkTimeoutMs", async () => {
+    const d = await deps({ fetch: hanging, checkTimeoutMs: 200 });
+    const started = Date.now();
+    await expect(performUpdate(d)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});

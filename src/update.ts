@@ -22,6 +22,10 @@ export interface UpdateDeps {
   currentVersion: string;
   installPath: string;
   nodePath: string;
+  /** Timeout for the release lookup (default 60 s). */
+  checkTimeoutMs?: number;
+  /** Timeout for downloading the release asset (default 120 s). */
+  downloadTimeoutMs?: number;
 }
 
 export function compareVersions(a: string, b: string): number {
@@ -64,7 +68,7 @@ const releaseSchema = z.object({
   assets: z.array(z.object({ name: z.string(), url: z.string() })),
 });
 
-async function api(deps: UpdateDeps, url: string, accept: string): Promise<Response> {
+async function api(deps: UpdateDeps, url: string, accept: string, timeoutMs: number): Promise<Response> {
   const token = await deps.token();
   if (!token) {
     throw new UserError(
@@ -73,14 +77,19 @@ async function api(deps: UpdateDeps, url: string, accept: string): Promise<Respo
   }
   const res = await deps.fetch(url, {
     headers: { authorization: `Bearer ${token}`, accept, "user-agent": "ki-mailer", "x-github-api-version": "2022-11-28" },
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new UserError(`GitHub request failed (${res.status}) for ${url}`);
   return res;
 }
 
 export async function latestRelease(deps: UpdateDeps): Promise<{ version: string; assetUrl: string }> {
-  const res = await api(deps, `https://api.github.com/repos/${deps.repo}/releases/latest`, "application/vnd.github+json");
+  const res = await api(
+    deps,
+    `https://api.github.com/repos/${deps.repo}/releases/latest`,
+    "application/vnd.github+json",
+    deps.checkTimeoutMs ?? 60_000,
+  );
   const release = releaseSchema.parse(await res.json());
   const asset = release.assets.find((a) => a.name === ASSET_NAME);
   if (!asset) throw new UserError(`latest release ${release.tag_name} has no ${ASSET_NAME}`);
@@ -92,7 +101,10 @@ export async function performUpdate(deps: UpdateDeps): Promise<{ updated: boolea
   if (compareVersions(latest.version, deps.currentVersion) <= 0) {
     return { updated: false, from: deps.currentVersion, to: deps.currentVersion };
   }
-  const res = await api(deps, latest.assetUrl, "application/octet-stream");
+  if (!latest.assetUrl.startsWith("https://api.github.com/")) {
+    throw new UserError(`unexpected asset URL ${latest.assetUrl}`);
+  }
+  const res = await api(deps, latest.assetUrl, "application/octet-stream", deps.downloadTimeoutMs ?? 120_000);
   const tmp = `${deps.installPath}.new-${process.pid}`;
   await writeFile(tmp, Buffer.from(await res.arrayBuffer()));
   try {
@@ -150,10 +162,8 @@ export async function autoUpdate(mode: AutoUpdateMode, currentVersion: string): 
     const now = Date.now();
     if (!shouldCheck(await readState(), now)) return;
     await writeState(now);
-    const limited: UpdateDeps = {
-      ...deps,
-      fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) }),
-    };
+    // Keep the delay after a command short: quick lookup, bounded download.
+    const limited: UpdateDeps = { ...deps, checkTimeoutMs: CHECK_TIMEOUT_MS, downloadTimeoutMs: 30_000 };
     if (mode === "notify") {
       const latest = await latestRelease(limited);
       if (compareVersions(latest.version, currentVersion) > 0) {
@@ -161,7 +171,7 @@ export async function autoUpdate(mode: AutoUpdateMode, currentVersion: string): 
       }
       return;
     }
-    const result = await performUpdate(deps);
+    const result = await performUpdate(limited);
     if (result.updated) process.stderr.write(`ki-mailer updated from ${result.from} to ${result.to}\n`);
   } catch {
     // update checks must never break the actual command

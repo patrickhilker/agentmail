@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { beforeEach, describe, expect, it } from "vitest";
 import { closeSession, openSession } from "../../src/imap.ts";
 import { UserError } from "../../src/errors.ts";
@@ -45,4 +46,16 @@ describe("openSession", () => {
       expect(err.message).not.toContain(secret);
     }
   });
+
+  it("gives up on a silent server within 12 seconds", async () => {
+    const server = createServer(() => undefined);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const started = Date.now();
+    const err = await openSession(testConfig({ imap: { host: "127.0.0.1", port, secure: false } })).catch((e: unknown) => e);
+    server.close();
+    expect(err).toBeInstanceOf(UserError);
+    expect(Date.now() - started).toBeLessThan(12_000);
+  }, 40_000);
 });
