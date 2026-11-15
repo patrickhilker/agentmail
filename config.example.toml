@@ -1,0 +1,35 @@
+# ki-mailer configuration
+# Location: ~/.config/ki-mailer/config.toml (or $XDG_CONFIG_HOME/ki-mailer/config.toml, or $KI_MAILER_CONFIG)
+# If you store the password here, run: chmod 600 ~/.config/ki-mailer/config.toml
+
+# Catch-all domain(s). The first one is used for new identities.
+domains = ["agents.example.com"]
+
+[imap]
+host = "mail.example.com"
+port = 993
+secure = true
+
+[smtp]
+# host defaults to imap.host
+port = 465
+secure = true
+
+[account]
+user = "inbox@agents.example.com"
+# Alternatively set KI_MAILER_PASSWORD in the environment.
+password = "change-me"
+
+[limits]
+perIdentityPerHour = 20
+# globalPerHour = 100
+
+# [folders]
+# Detected automatically; override only if needed.
+# inbox = "INBOX"
+# junk = "INBOX.Spam"
+# sent = "INBOX.Sent"
+# identities = "INBOX.Agent.Identities"
+
+# waitLookbackSeconds = 300
+# appendSent = true   # set false if your provider stores SMTP-sent mail in Sent itself

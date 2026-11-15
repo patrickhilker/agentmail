@@ -1,0 +1,123 @@
+import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { parse as parseToml } from "smol-toml";
+import { z } from "zod";
+
+export type Env = Record<string, string | undefined>;
+
+export interface Config {
+  imap: { host: string; port: number; secure: boolean };
+  smtp: { host: string; port: number; secure: boolean };
+  account: { user: string; password: string };
+  domains: string[];
+  folders: { inbox?: string; junk?: string; sent?: string; identities?: string };
+  limits: { perIdentityPerHour: number; globalPerHour?: number };
+  reservedLocalparts: string[];
+  waitLookbackSeconds: number;
+  appendSent: boolean;
+}
+
+export class ConfigError extends Error {
+  override name = "ConfigError";
+}
+
+export const DEFAULT_RESERVED_LOCALPARTS = [
+  "postmaster", "abuse", "admin", "root", "hostmaster", "webmaster", "noreply", "no-reply", "mailer-daemon",
+];
+
+const schema = z.object({
+  imap: z.object({
+    host: z.string().min(1),
+    port: z.number().int().positive().default(993),
+    secure: z.boolean().default(true),
+  }),
+  smtp: z
+    .object({
+      host: z.string().min(1).optional(),
+      port: z.number().int().positive().default(465),
+      secure: z.boolean().default(true),
+    })
+    .default({ port: 465, secure: true }),
+  account: z.object({
+    user: z.string().min(1),
+    password: z.string().optional(),
+  }),
+  domains: z.array(z.string().min(1)).min(1),
+  folders: z
+    .object({
+      inbox: z.string().optional(),
+      junk: z.string().optional(),
+      sent: z.string().optional(),
+      identities: z.string().optional(),
+    })
+    .default({}),
+  limits: z
+    .object({
+      perIdentityPerHour: z.number().int().positive().default(20),
+      globalPerHour: z.number().int().positive().optional(),
+    })
+    .default({ perIdentityPerHour: 20 }),
+  reservedLocalparts: z.array(z.string()).default(DEFAULT_RESERVED_LOCALPARTS),
+  waitLookbackSeconds: z.number().int().nonnegative().default(300),
+  appendSent: z.boolean().default(true),
+});
+
+export function parseConfig(toml: string, env: Env): Config {
+  let raw: unknown;
+  try {
+    raw = parseToml(toml);
+  } catch (e) {
+    throw new ConfigError(`config is not valid TOML: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
+  }
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new ConfigError(`invalid config: ${issues}`);
+  }
+  const c = result.data;
+  const password = env.KI_MAILER_PASSWORD ?? c.account.password;
+  if (!password) {
+    throw new ConfigError("no password configured: set account.password in the config or KI_MAILER_PASSWORD");
+  }
+  const folders: Config["folders"] = {};
+  if (c.folders.inbox) folders.inbox = c.folders.inbox;
+  if (c.folders.junk) folders.junk = c.folders.junk;
+  if (c.folders.sent) folders.sent = c.folders.sent;
+  if (c.folders.identities) folders.identities = c.folders.identities;
+  const limits: Config["limits"] = { perIdentityPerHour: c.limits.perIdentityPerHour };
+  if (c.limits.globalPerHour !== undefined) limits.globalPerHour = c.limits.globalPerHour;
+  return {
+    imap: c.imap,
+    smtp: { host: c.smtp.host ?? c.imap.host, port: c.smtp.port, secure: c.smtp.secure },
+    account: { user: c.account.user, password },
+    domains: c.domains.map((d) => d.toLowerCase()),
+    folders,
+    limits,
+    reservedLocalparts: c.reservedLocalparts,
+    waitLookbackSeconds: c.waitLookbackSeconds,
+    appendSent: c.appendSent,
+  };
+}
+
+export function configPath(env: Env): string {
+  if (env.KI_MAILER_CONFIG) return env.KI_MAILER_CONFIG;
+  const base = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), ".config");
+  return join(base, "ki-mailer", "config.toml");
+}
+
+export async function loadConfig(env: Env = process.env): Promise<Config> {
+  const path = configPath(env);
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch {
+    throw new ConfigError(`config file not found: ${path} (see config.example.toml)`);
+  }
+  const config = parseConfig(text, env);
+  if (!env.KI_MAILER_PASSWORD && /^\s*password\s*=/m.test(text)) {
+    const mode = (await stat(path)).mode & 0o077;
+    if (mode !== 0) process.stderr.write(`warning: ${path} is readable by others; run chmod 600 on it\n`);
+  }
+  return config;
+}
