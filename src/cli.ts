@@ -10,6 +10,8 @@ import { emit } from "./output.ts";
 import { detailText, summaryLine } from "./format.ts";
 import { getThread, listInbox, readMessage, saveAttachments } from "./messages.ts";
 import { waitFor, watch } from "./wait.ts";
+import { createSmtpTransport, sendMail } from "./send.ts";
+import { readFile } from "node:fs/promises";
 import { VERSION } from "./version.ts";
 
 let loadedConfig: Config | undefined;
@@ -30,6 +32,12 @@ function jsonFlag(cmd: Command): boolean {
 
 function identityLine(i: Identity): string {
   return `${i.address}${i.retired ? "  [retired]" : ""}  ${i.purpose}  (created ${i.created.toISOString().slice(0, 10)} on ${i.createdBy})`;
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 export function buildProgram(): Command {
@@ -97,6 +105,38 @@ export function buildProgram(): Command {
       const m = await withSession((s) => readMessage(s, id, { markRead: opts.markUnread !== true, full: opts.full === true }));
       emit(m, () => detailText(m), jsonFlag(cmd));
     });
+
+  program
+    .command("send")
+    .description("send a mail from one of your identities (body via --body, --body-file or stdin)")
+    .requiredOption("--from <identity>", "sending identity")
+    .option("--to <addresses...>", "recipients (comma-separated or repeated)")
+    .option("--cc <addresses...>", "cc recipients")
+    .option("--subject <text>", "subject (default for replies: Re: <original>)")
+    .option("--body <text>", "message body")
+    .option("--body-file <path>", "read the body from a file")
+    .option("--reply-to <id>", "reply to this message (sets threading headers; default recipient: original sender)")
+    .option("--attach <paths...>", "attach files")
+    .action(
+      async (
+        opts: { from: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; replyTo?: string; attach?: string[] },
+        cmd: Command,
+      ) => {
+        let body = opts.body;
+        if (body === undefined && opts.bodyFile) body = await readFile(opts.bodyFile, "utf8");
+        if (body === undefined && !process.stdin.isTTY) body = await readStdin();
+        if (body === undefined) throw new UserError("no body: use --body, --body-file or pipe it via stdin", ExitCode.usage);
+        const result = await withSession((s) =>
+          sendMail(
+            s,
+            { from: opts.from, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
+            createSmtpTransport(s.config),
+          ),
+        );
+        if (result.rejected.length) process.stderr.write(`warning: rejected recipients: ${result.rejected.join(", ")}\n`);
+        emit(result, () => `sent ${result.messageId} to ${result.accepted.join(", ")}`, jsonFlag(cmd));
+      },
+    );
 
   program
     .command("wait")
