@@ -9,6 +9,7 @@ import { capabilities, closeSession, openSession, type Session } from "./imap.ts
 import { emit } from "./output.ts";
 import { detailText, summaryLine } from "./format.ts";
 import { getThread, listInbox, readMessage, saveAttachments } from "./messages.ts";
+import { waitFor, watch } from "./wait.ts";
 import { VERSION } from "./version.ts";
 
 let loadedConfig: Config | undefined;
@@ -95,6 +96,51 @@ export function buildProgram(): Command {
     .action(async (id: string, opts: { markUnread?: boolean; full?: boolean }, cmd: Command) => {
       const m = await withSession((s) => readMessage(s, id, { markRead: opts.markUnread !== true, full: opts.full === true }));
       emit(m, () => detailText(m), jsonFlag(cmd));
+    });
+
+  program
+    .command("wait")
+    .description("block until an unread mail to an address arrives (inbox or spam), then show it")
+    .requiredOption("--to <address>", "recipient address (usually an identity)")
+    .option("--from <text>", "sender contains this text (case-insensitive)")
+    .option("--subject <text>", "subject contains this text (case-insensitive)")
+    .option("--timeout <seconds>", "give up after this many seconds", "120")
+    .option("--full", "do not trim quoted text")
+    .action(async (opts: { to: string; from?: string; subject?: string; timeout: string }, cmd: Command) => {
+      const timeoutSeconds = Number.parseInt(opts.timeout, 10);
+      if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1) {
+        throw new UserError("--timeout must be a positive number of seconds", ExitCode.usage);
+      }
+      loadedConfig = await loadConfig();
+      const m = await waitFor(loadedConfig, {
+        to: opts.to,
+        from: opts.from,
+        subject: opts.subject,
+        timeoutSeconds,
+        lookbackSeconds: loadedConfig.waitLookbackSeconds,
+      });
+      if (!m) throw new UserError(`no matching mail within ${timeoutSeconds}s`, ExitCode.timeout);
+      emit(m, () => detailText(m), jsonFlag(cmd));
+    });
+
+  program
+    .command("watch")
+    .description("stream new mail to your identities until interrupted (JSON Lines with --json)")
+    .option("--identity <address>", "only mail to this identity")
+    .option("--all", "include mail to addresses that are no identity")
+    .action(async (opts: { identity?: string; all?: boolean }, cmd: Command) => {
+      loadedConfig = await loadConfig();
+      const json = jsonFlag(cmd);
+      const ctrl = new AbortController();
+      const stop = () => ctrl.abort();
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+      await watch(
+        loadedConfig,
+        { identity: opts.identity, all: opts.all === true },
+        (m) => process.stdout.write(`${json ? JSON.stringify(m) : summaryLine(m)}\n`),
+        ctrl.signal,
+      );
     });
 
   program

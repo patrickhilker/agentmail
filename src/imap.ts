@@ -23,7 +23,7 @@ export function chooseReadKeyword(permanentFlags: Set<string> | undefined): stri
   return permanentFlags?.has("\\*") ? AGENT_READ : "\\Seen";
 }
 
-export function createClient(config: Config): ImapFlow {
+export function createClient(config: Config, opts: { autoIdleDelay?: number } = {}): ImapFlow {
   const client = new ImapFlow({
     host: config.imap.host,
     port: config.imap.port,
@@ -31,14 +31,15 @@ export function createClient(config: Config): ImapFlow {
     auth: { user: config.account.user, pass: config.account.password },
     logger: false,
     clientInfo: { name: "ki-mailer" },
+    ...(opts.autoIdleDelay === undefined ? {} : { autoIdleDelay: opts.autoIdleDelay }),
   });
   // Errors surface through the awaited calls; avoid crashing on the event.
   client.on("error", () => undefined);
   return client;
 }
 
-export async function connectClient(config: Config): Promise<ImapFlow> {
-  const client = createClient(config);
+export async function connectClient(config: Config, opts: { autoIdleDelay?: number } = {}): Promise<ImapFlow> {
+  const client = createClient(config, opts);
   try {
     await client.connect();
   } catch (e) {

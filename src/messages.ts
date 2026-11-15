@@ -25,7 +25,7 @@ export interface MessageDetail extends MessageSummary, Omit<ParsedMessage, "date
 
 const BATCH = 50;
 const THREAD_CAP = 100;
-const SUMMARY_QUERY = {
+export const SUMMARY_QUERY = {
   uid: true,
   flags: true,
   envelope: true,
@@ -79,7 +79,7 @@ function isoDate(d: Date | string | undefined): string {
   return new Date(d).toISOString();
 }
 
-function recipientsOf(m: FetchMessageObject): string[] {
+export function recipientsOf(m: FetchMessageObject): string[] {
   return [
     ...toAddresses(m.envelope?.to).map((a) => a.address),
     ...toAddresses(m.envelope?.cc).map((a) => a.address),
@@ -88,7 +88,7 @@ function recipientsOf(m: FetchMessageObject): string[] {
   ];
 }
 
-function summarize(
+export function summarize(
   s: Session,
   m: FetchMessageObject,
   role: FolderRole,
@@ -110,7 +110,7 @@ function summarize(
   };
 }
 
-function unreadQuery(s: Session): SearchObject {
+export function unreadQuery(s: Session): SearchObject {
   return s.readKeyword === "\\Seen" ? { seen: false } : { unKeyword: s.readKeyword };
 }
 
@@ -123,7 +123,7 @@ export function recipientQuery(address: string): SearchObject {
   };
 }
 
-async function searchUids(s: Session, query: SearchObject): Promise<number[]> {
+export async function searchUids(s: Session, query: SearchObject): Promise<number[]> {
   const res = await s.client.search(query, { uid: true });
   return Array.isArray(res) ? res : [];
 }
