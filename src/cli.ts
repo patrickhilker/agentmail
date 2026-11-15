@@ -7,6 +7,8 @@ import { createIdentity, listIdentities, retireIdentity } from "./identities.ts"
 import type { Identity } from "./identity-format.ts";
 import { capabilities, closeSession, openSession, type Session } from "./imap.ts";
 import { emit } from "./output.ts";
+import { detailText, summaryLine } from "./format.ts";
+import { getThread, listInbox, readMessage, saveAttachments } from "./messages.ts";
 import { VERSION } from "./version.ts";
 
 let loadedConfig: Config | undefined;
@@ -66,6 +68,54 @@ export function buildProgram(): Command {
     .action(async (address: string, _opts: unknown, cmd: Command) => {
       await withSession((s) => retireIdentity(s, address));
       emit({ retired: address.toLowerCase() }, () => `retired ${address.toLowerCase()}`, jsonFlag(cmd));
+    });
+
+  program
+    .command("inbox")
+    .description("list received mail to your identities (inbox and spam folder)")
+    .option("--identity <address>", "only mail to this identity")
+    .option("--unread", "only unread mail")
+    .option("--all", "include mail to addresses that are no identity")
+    .option("--limit <n>", "maximum number of messages", "20")
+    .action(async (opts: { identity?: string; unread?: boolean; all?: boolean; limit: string }, cmd: Command) => {
+      const limit = Number.parseInt(opts.limit, 10);
+      if (!Number.isInteger(limit) || limit < 1) throw new UserError("--limit must be a positive number", ExitCode.usage);
+      const list = await withSession((s) =>
+        listInbox(s, { identity: opts.identity, unread: opts.unread === true, all: opts.all === true, limit }),
+      );
+      emit(list, () => (list.length ? list.map(summaryLine).join("\n") : "no messages"), jsonFlag(cmd));
+    });
+
+  program
+    .command("read")
+    .description("show a message with detected codes and links (marks it as read)")
+    .argument("<id>")
+    .option("--mark-unread", "mark the message as unread instead")
+    .option("--full", "do not trim quoted text")
+    .action(async (id: string, opts: { markUnread?: boolean; full?: boolean }, cmd: Command) => {
+      const m = await withSession((s) => readMessage(s, id, { markRead: opts.markUnread !== true, full: opts.full === true }));
+      emit(m, () => detailText(m), jsonFlag(cmd));
+    });
+
+  program
+    .command("thread")
+    .description("show the conversation a message belongs to (oldest first)")
+    .argument("<id>")
+    .action(async (id: string, _opts: unknown, cmd: Command) => {
+      const list = await withSession((s) => getThread(s, id));
+      emit(list, () => list.map(summaryLine).join("\n"), jsonFlag(cmd));
+    });
+
+  program
+    .command("attachment")
+    .description("attachments")
+    .command("save")
+    .description("save all attachments of a message")
+    .argument("<id>")
+    .option("--out <dir>", "target directory", ".")
+    .action(async (id: string, opts: { out: string }, cmd: Command) => {
+      const files = await withSession((s) => saveAttachments(s, id, opts.out));
+      emit(files, () => (files.length ? files.join("\n") : "no attachments"), jsonFlag(cmd));
     });
 
   const config = program.command("config").description("configuration");
