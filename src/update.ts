@@ -105,7 +105,8 @@ export async function performUpdate(deps: UpdateDeps): Promise<{ updated: boolea
     throw new UserError(`unexpected asset URL ${latest.assetUrl}`);
   }
   const res = await api(deps, latest.assetUrl, "application/octet-stream", deps.downloadTimeoutMs ?? 120_000);
-  const tmp = `${deps.installPath}.new-${process.pid}`;
+  // ".mjs" so Node loads the bundle as ESM for the --version check (unknown extensions are rejected).
+  const tmp = `${deps.installPath}.new-${process.pid}.mjs`;
   await writeFile(tmp, Buffer.from(await res.arrayBuffer()));
   try {
     await chmod(tmp, 0o755);

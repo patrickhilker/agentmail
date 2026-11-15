@@ -37,7 +37,8 @@ async function deps(overrides: Partial<UpdateDeps>): Promise<UpdateDeps> {
   await writeFile(installPath, "#!/usr/bin/env node\nconsole.log('0.1.0')\n");
   await chmod(installPath, 0o755);
   return {
-    fetch: fakeFetch("0.2.0", "#!/usr/bin/env node\nconsole.log('0.2.0')\n"),
+    // ESM syntax like the real bundle: Node refuses ESM from files with unknown extensions.
+    fetch: fakeFetch("0.2.0", "#!/usr/bin/env node\nimport process from 'node:process';\nprocess.stdout.write('0.2.0\\n');\n"),
     token: async () => "tok",
     repo: "o/r",
     currentVersion: "0.1.0",
