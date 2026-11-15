@@ -1,0 +1,13 @@
+From: Shop <hello@shop.example>
+To: shop-k3f9@example.test
+Subject: Confirm your email
+Message-ID: <v1@shop.example>
+Date: Sun, 15 Nov 2026 10:00:00 +0000
+List-Unsubscribe: <https://shop.example/list/unsub?u=1>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><h1>Welcome!</h1>
+<p><a href="https://shop.example/account/confirm?t=abc123">Confirm your email</a></p>
+<p><a href="https://shop.example/">Visit shop</a> | <a href="mailto:help@shop.example">Help</a></p>
+<p style="font-size:10px"><a href="https://shop.example/email/settings?u=1">Unsubscribe</a></p></body></html>

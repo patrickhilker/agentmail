@@ -1,0 +1,11 @@
+From: Service <noreply@service.example>
+To: svc-1234@example.test
+Subject: Reset your password
+Message-ID: <r1@service.example>
+Date: Sun, 15 Nov 2026 10:00:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+Someone requested a password reset. Use this link:
+https://service.example/password/reset?token=xyz
+
+If this wasn't you, ignore this mail.

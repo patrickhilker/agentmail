@@ -1,0 +1,16 @@
+From: Max <max@partner.example>
+To: contact-1234@example.test
+Subject: Re: Anfrage
+Message-ID: <q2@partner.example>
+In-Reply-To: <q1@example.test>
+References: <q0@example.test> <q1@example.test>
+Date: Sun, 15 Nov 2026 10:00:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+Hallo,
+
+gerne, Dienstag passt.
+
+Am 14.11.2026 um 09:00 schrieb Agent <contact-1234@example.test>:
+> Hallo Max,
+> passt Ihnen Dienstag?

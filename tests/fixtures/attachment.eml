@@ -1,0 +1,21 @@
+From: Bob <bob@partner.example>
+To: contact-1234@example.test
+Delivered-To: contact-1234@example.test
+X-Original-To: Contact-1234@example.test
+Subject: Invoice
+Message-ID: <att1@partner.example>
+Date: Sun, 15 Nov 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+Please find the invoice attached.
+--b1
+Content-Type: application/pdf; name="invoice.pdf"
+Content-Disposition: attachment; filename="invoice.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKMSAwIG9iajw8Pj5lbmRvYmoKdHJhaWxlcjw8Pj4KJSVFT0YK
+--b1--

@@ -1,0 +1,11 @@
+From: GitHub <noreply@github.com>
+To: dev-abcd@example.test
+Subject: [GitHub] Please verify your device
+Message-ID: <otp1@github.com>
+Date: Sun, 15 Nov 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Hey there!</p><p>A sign in attempt requires further verification. To complete the sign in, enter the verification code on the unrecognized device.</p>
+<p>Verification code: <strong><span>123</span><span>456</span></strong></p>
+<p>If you did not attempt to sign in, change your password.</p></body></html>

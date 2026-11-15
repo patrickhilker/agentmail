@@ -1,0 +1,8 @@
+From: App <login@app.example>
+To: app-1234@example.test
+Subject: Your sign-in link
+Message-ID: <m1@app.example>
+Date: Sun, 15 Nov 2026 10:00:00 +0000
+Content-Type: text/html; charset=utf-8
+
+<p>Click below to sign in to App.</p><p><a href="https://app.example/auth/magic?k=q1w2">Sign in to App</a></p>
