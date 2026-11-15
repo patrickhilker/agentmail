@@ -1,0 +1,12 @@
+# Test IMAP server for integration tests: pnpm test:integration:up
+services:
+  dovecot:
+    image: dovecot/dovecot:2.4.5
+    environment:
+      USER_PASSWORD: test
+    ports:
+      - "127.0.0.1:31143:31143"
+    volumes:
+      - ./dovecot.conf:/etc/dovecot/conf.d/zz-test.conf:ro
+    tmpfs:
+      - /srv/vmail:uid=1000,gid=1000

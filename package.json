@@ -19,7 +19,9 @@
     "build": "tsdown",
     "test": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:integration:up": "docker compose -f tests/integration/docker-compose.yml up -d --wait",
+    "test:integration:down": "docker compose -f tests/integration/docker-compose.yml down"
   },
   "dependencies": {
     "commander": "15.1.0",
