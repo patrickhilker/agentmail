@@ -14,7 +14,7 @@ describe("identity format", () => {
     const raw = buildIdentityMessage(base);
     expect(raw).toMatch(/^Subject: shop-xy-k3f9@example\.test$/m);
     expect(raw).toMatch(/^From: shop-xy-k3f9@example\.test$/m);
-    expect(raw).toMatch(/^X-Ki-Mailer: identity$/m);
+    expect(raw).toMatch(/^X-Agentmail: identity$/m);
     const parsed = await simpleParser(raw);
     expect(parsed.text).toContain("address: shop-xy-k3f9@example.test");
     expect(parsed.text).toContain("purpose: Account bei Shöp: XY");

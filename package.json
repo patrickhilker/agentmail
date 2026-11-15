@@ -1,12 +1,12 @@
 {
-  "name": "ki-mailer",
-  "version": "0.2.0",
+  "name": "agentmail",
+  "version": "0.3.0",
   "description": "Stateless email CLI for AI agents on top of a catch-all IMAP/SMTP mailbox",
   "type": "module",
   "private": true,
   "license": "UNLICENSED",
   "bin": {
-    "ki-mailer": "dist/cli.mjs"
+    "agentmail": "dist/cli.mjs"
   },
   "files": [
     "dist",

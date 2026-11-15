@@ -88,7 +88,7 @@ export async function sendMail(s: Session, input: SendInput, transport: Transpor
   const from = input.from.trim().toLowerCase();
   const identity = (await listIdentities(s, { includeRetired: false })).find((i) => i.address === from);
   if (!identity) {
-    throw new UserError(`${from} is not an active identity; create one with 'ki-mailer identity new'`);
+    throw new UserError(`${from} is not an active identity; create one with 'agentmail identity new'`);
   }
   const fromName = input.fromName?.trim() || identity.name || s.config.fromName;
 

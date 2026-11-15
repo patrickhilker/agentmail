@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,14 +16,28 @@ describe("skill", () => {
   });
 
   it("has frontmatter with name and description", () => {
-    expect(SKILL_MD).toMatch(/^---\nname: ki-mailer\ndescription: .+\n---\n/);
+    expect(SKILL_MD).toMatch(/^---\nname: agentmail\ndescription: .+\n---\n/);
   });
 
-  it("installs SKILL.md into <dir>/ki-mailer/", async () => {
+  it("installs SKILL.md into <dir>/agentmail/", async () => {
     const dir = await mkdtemp(join(tmpdir(), "kim-skill-"));
     const path = await installSkill(dir);
-    expect(path).toBe(join(dir, "ki-mailer", "SKILL.md"));
+    expect(path).toBe(join(dir, "agentmail", "SKILL.md"));
     expect(await readFile(path, "utf8")).toBe(SKILL_MD);
     await installSkill(dir);
+  });
+
+  it("removes the skill installed under the old name ki-mailer, but not foreign skills", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "am-skill-"));
+    await mkdir(join(dir, "ki-mailer"), { recursive: true });
+    await writeFile(join(dir, "ki-mailer", "SKILL.md"), "---\nname: ki-mailer\ndescription: x\n---\n");
+    await installSkill(dir);
+    await expect(access(join(dir, "ki-mailer"))).rejects.toThrow();
+
+    const other = await mkdtemp(join(tmpdir(), "am-skill-"));
+    await mkdir(join(other, "ki-mailer"), { recursive: true });
+    await writeFile(join(other, "ki-mailer", "SKILL.md"), "---\nname: something-else\n---\n");
+    await installSkill(other);
+    await expect(access(join(other, "ki-mailer", "SKILL.md"))).resolves.toBeUndefined();
   });
 });

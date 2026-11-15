@@ -22,7 +22,7 @@ function fakeFetch(version: string, script: string, calls: string[] = []): typeo
         tag_name: `v${version}`,
         assets: [
           { name: "SKILL.md", url: "https://api.github.com/x" },
-          { name: "ki-mailer.mjs", url: ASSET_API },
+          { name: "agentmail.mjs", url: ASSET_API },
         ],
       });
     }
@@ -33,7 +33,7 @@ function fakeFetch(version: string, script: string, calls: string[] = []): typeo
 
 async function deps(overrides: Partial<UpdateDeps>): Promise<UpdateDeps> {
   const dir = await mkdtemp(join(tmpdir(), "kim-up-"));
-  const installPath = join(dir, "ki-mailer");
+  const installPath = join(dir, "agentmail");
   await writeFile(installPath, "#!/usr/bin/env node\nconsole.log('0.1.0')\n");
   await chmod(installPath, 0o755);
   return {
@@ -66,12 +66,12 @@ describe("shouldCheck", () => {
 });
 
 describe("isSourceCheckout", () => {
-  it("detects a dist file inside the ki-mailer repo", async () => {
+  it("detects a dist file inside the agentmail repo", async () => {
     const dir = await mkdtemp(join(tmpdir(), "kim-src-"));
     await mkdir(join(dir, "dist"));
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "ki-mailer" }));
+    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "agentmail" }));
     expect(await isSourceCheckout(join(dir, "dist", "cli.mjs"))).toBe(true);
-    expect(await isSourceCheckout(join(tmpdir(), "bin", "ki-mailer"))).toBe(false);
+    expect(await isSourceCheckout(join(tmpdir(), "bin", "agentmail"))).toBe(false);
   });
 });
 

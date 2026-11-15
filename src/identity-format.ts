@@ -16,7 +16,7 @@ function oneLine(s: string): string {
 
 export function buildIdentityMessage(i: IdentityRecord): string {
   const body = [
-    "ki-mailer identity",
+    "agentmail identity",
     "",
     `address: ${i.address}`,
     ...(i.name ? [`name: ${oneLine(i.name)}`] : []),
@@ -30,7 +30,7 @@ export function buildIdentityMessage(i: IdentityRecord): string {
     `To: ${i.address}`,
     `Subject: ${i.address}`,
     `Date: ${i.created.toUTCString()}`,
-    "X-Ki-Mailer: identity",
+    "X-Agentmail: identity",
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=utf-8",
     "Content-Transfer-Encoding: base64",

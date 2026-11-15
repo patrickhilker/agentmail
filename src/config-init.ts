@@ -51,8 +51,8 @@ export interface InitResult {
   checked: boolean;
 }
 
-const HEADER = `# ki-mailer configuration, created by 'ki-mailer config init'.
-# All options: https://github.com/patrickhilker/ki-mailer#3-create-the-config
+const HEADER = `# agentmail configuration, created by 'agentmail config init'.
+# All options: https://github.com/patrickhilker/agentmail#3-create-the-config
 `;
 
 export function renderConfig(a: InitAnswers): string {
@@ -120,13 +120,13 @@ export async function initConfig(opts: InitOptions, deps: InitDeps): Promise<Ini
   if (opts.passwordStdin) {
     password = (await deps.readStdin()).replace(/\r?\n$/, "");
     if (!password) throw new UserError("empty password on stdin", ExitCode.usage);
-  } else if (deps.env.KI_MAILER_PASSWORD) {
-    password = deps.env.KI_MAILER_PASSWORD;
+  } else if (deps.env.AGENTMAIL_PASSWORD) {
+    password = deps.env.AGENTMAIL_PASSWORD;
   } else if (deps.interactive) {
     password = await deps.prompter.password("Mailbox password");
     if (!password) throw new UserError("empty password", ExitCode.usage);
   } else {
-    missing.push("--password-stdin (or KI_MAILER_PASSWORD)");
+    missing.push("--password-stdin (or AGENTMAIL_PASSWORD)");
   }
 
   const mx = opts.imapHost || !first || !deps.interactive ? undefined : await deps.resolveMx(first).catch(() => undefined);
@@ -139,7 +139,7 @@ export async function initConfig(opts: InitOptions, deps: InitDeps): Promise<Ini
     "--imap-host",
   );
   if (missing.length) {
-    throw new UserError(`missing ${missing.join(", ")} (or run 'ki-mailer config init' in a terminal)`, ExitCode.usage);
+    throw new UserError(`missing ${missing.join(", ")} (or run 'agentmail config init' in a terminal)`, ExitCode.usage);
   }
   const smtpHost =
     opts.smtpHost ?? (deps.interactive ? (await deps.prompter.input("SMTP server", imapHost)).trim() || imapHost : imapHost);

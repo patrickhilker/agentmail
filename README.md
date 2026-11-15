@@ -1,6 +1,6 @@
-# ki-mailer
+# agentmail
 
-Email for AI agents. `ki-mailer` is a command-line tool that lets an agent (primarily Claude Code) send and receive email on its own: create addresses, sign up for services, wait for verification codes and confirmation links, reply in threads and follow conversations.
+Email for AI agents. `agentmail` is a command-line tool that lets an agent (primarily Claude Code) send and receive email on its own: create addresses, sign up for services, wait for verification codes and confirmation links, reply in threads and follow conversations.
 
 It sits on top of an ordinary **catch-all IMAP/SMTP mailbox** with its own domain. Every address on that domain lands in the same mailbox, so the agent can create as many addresses ("identities") as it needs without touching the mail provider.
 
@@ -20,8 +20,8 @@ It sits on top of an ordinary **catch-all IMAP/SMTP mailbox** with its own domai
 |---|---|
 | A catch-all mailbox on a domain used only by the agent(s) | Every address on the domain must be delivered into this mailbox. Don't use a mailbox that contains your personal mail: the agent can read everything in it. |
 | IMAP (port 993, TLS) and SMTP (port 465 TLS or 587 STARTTLS) with password login | The mail server must allow sending with any sender address on the domain. |
-| Node.js 24 or newer | `ki-mailer` is a single JavaScript file. Check with `node --version`. |
-| GitHub CLI (`gh`), logged in with access to this repository | The repository is private; installation and updates download the release through your GitHub login. Alternatively set `KI_MAILER_GITHUB_TOKEN` (see [Updates](#updates)). |
+| Node.js 24 or newer | `agentmail` is a single JavaScript file. Check with `node --version`. |
+| GitHub CLI (`gh`), logged in with access to this repository | The repository is private; installation and updates download the release through your GitHub login. Alternatively set `AGENTMAIL_GITHUB_TOKEN` (see [Updates](#updates)). |
 
 Works on macOS and Linux.
 
@@ -36,13 +36,13 @@ brew install gh          # macOS; Linux: see https://cli.github.com
 gh auth login
 ```
 
-### 2. Download ki-mailer
+### 2. Download agentmail
 
 ```sh
 mkdir -p ~/.local/bin
-gh release download --repo patrickhilker/ki-mailer --pattern ki-mailer.mjs \
-  --output ~/.local/bin/ki-mailer --clobber
-chmod +x ~/.local/bin/ki-mailer
+gh release download --repo patrickhilker/agentmail --pattern agentmail.mjs \
+  --output ~/.local/bin/agentmail --clobber
+chmod +x ~/.local/bin/agentmail
 ```
 
 Make sure `~/.local/bin` is on your `PATH` (zsh):
@@ -50,28 +50,28 @@ Make sure `~/.local/bin` is on your `PATH` (zsh):
 ```sh
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
-ki-mailer --version
+agentmail --version
 ```
 
 ### 3. Create the config
 
 ```sh
-ki-mailer config init
+agentmail config init
 ```
 
 It asks for the catch-all domain, the mailbox login (default `inbox@<domain>`), the sender name, the password (hidden input) and the IMAP server, which your provider's mail settings list. The domain's MX record is shown as a hint, but it is often a different host. SMTP uses the IMAP server on port 465 unless you change it.
 
-Before anything is written, `config init` logs in to IMAP and SMTP. If that fails, nothing is written. You can fix the input and run it again, or confirm that it should be saved anyway. The file is written to `~/.config/ki-mailer/config.toml` with mode 600 and never overwrites an existing config without asking (`--force` without a terminal).
+Before anything is written, `config init` logs in to IMAP and SMTP. If that fails, nothing is written. You can fix the input and run it again, or confirm that it should be saved anyway. The file is written to `~/.config/agentmail/config.toml` with mode 600 and never overwrites an existing config without asking (`--force` without a terminal).
 
-Without a terminal (scripts, provisioning), pass everything as options. The password comes from stdin or `KI_MAILER_PASSWORD`, never from the command line:
+Without a terminal (scripts, provisioning), pass everything as options. The password comes from stdin or `AGENTMAIL_PASSWORD`, never from the command line:
 
 ```sh
-printf '%s' "$MAILBOX_PASSWORD" | ki-mailer config init \
+printf '%s' "$MAILBOX_PASSWORD" | agentmail config init \
   --domain agents.example.com --user inbox@agents.example.com \
   --imap-host mail.example.com --from-name "Example Assistant" --password-stdin
 ```
 
-More options: `--smtp-host`, `--imap-port`/`--smtp-port` (143/587 switch to STARTTLS), `--no-store-password` (keep the password only in `KI_MAILER_PASSWORD`), `--no-check`, `--force`. See `ki-mailer config init --help`.
+More options: `--smtp-host`, `--imap-port`/`--smtp-port` (143/587 switch to STARTTLS), `--no-store-password` (keep the password only in `AGENTMAIL_PASSWORD`), `--no-check`, `--force`. See `agentmail config init --help`.
 
 The result is a short TOML file you can edit by hand later:
 
@@ -90,7 +90,7 @@ secure = true
 
 [account]
 user = "inbox@agents.example.com"
-password = "..."                       # or leave it out and set KI_MAILER_PASSWORD
+password = "..."                       # or leave it out and set AGENTMAIL_PASSWORD
 ```
 
 All options:
@@ -101,7 +101,7 @@ All options:
 | `fromName` | none | Sender name in the From header (`Name <address>`) for identities without their own name. Without it, mail shows only the address. |
 | `imap.host` / `imap.port` / `imap.secure` | – / `993` / `true` | IMAP server. |
 | `smtp.host` / `smtp.port` / `smtp.secure` | `imap.host` / `465` / `true` | SMTP server. For port 587 set `secure = false` (STARTTLS is used automatically). |
-| `account.user` / `account.password` | – | Login for IMAP and SMTP. The environment variable `KI_MAILER_PASSWORD` overrides the password. |
+| `account.user` / `account.password` | – | Login for IMAP and SMTP. The environment variable `AGENTMAIL_PASSWORD` overrides the password. |
 | `limits.perIdentityPerHour` | `20` | Hard limit of sent mails per identity and hour. |
 | `limits.globalPerHour` | none | Optional limit across all identities. |
 | `reservedLocalparts` | `postmaster`, `abuse`, `admin`, … | Local parts that may never become identities. |
@@ -110,12 +110,12 @@ All options:
 | `autoUpdate` | `"install"` | `"install"`, `"notify"` or `"off"`, see [Updates](#updates). |
 | `folders.inbox` / `.junk` / `.sent` / `.identities` | detected | Override folder names if detection picks the wrong ones. |
 
-The config is looked up at `$KI_MAILER_CONFIG`, then `$XDG_CONFIG_HOME/ki-mailer/config.toml`, then `~/.config/ki-mailer/config.toml`.
+The config is looked up at `$AGENTMAIL_CONFIG`, then `$XDG_CONFIG_HOME/agentmail/config.toml`, then `~/.config/agentmail/config.toml`.
 
 ### 4. Check the folders
 
 ```sh
-ki-mailer config check
+agentmail config check
 ```
 
 This shows which folders and server features are used. The folders `Sent` (if missing) and `Agent/Identities` were already created by `config init`. If something fails later, see [Troubleshooting](#troubleshooting).
@@ -123,17 +123,17 @@ This shows which folders and server features are used. The folders `Sent` (if mi
 ### 5. Send a test mail
 
 ```sh
-ADDR=$(ki-mailer identity new --purpose "Installation test")
-ki-mailer send --from "$ADDR" --to "$ADDR" --subject "Test" --body "It works."
-ki-mailer wait --to "$ADDR" --timeout 60
+ADDR=$(agentmail identity new --purpose "Installation test")
+agentmail send --from "$ADDR" --to "$ADDR" --subject "Test" --body "It works."
+agentmail wait --to "$ADDR" --timeout 60
 ```
 
 ### 6. Set up Claude Code
 
-Install the skill that teaches Claude Code how and when to use ki-mailer:
+Install the skill that teaches Claude Code how and when to use agentmail:
 
 ```sh
-ki-mailer skill install        # writes ~/.claude/skills/ki-mailer/SKILL.md
+agentmail skill install        # writes ~/.claude/skills/agentmail/SKILL.md
 ```
 
 Allow the tool without permission prompts by adding it to `~/.claude/settings.json`:
@@ -141,7 +141,7 @@ Allow the tool without permission prompts by adding it to `~/.claude/settings.js
 ```json
 {
   "permissions": {
-    "allow": ["Bash(ki-mailer:*)"]
+    "allow": ["Bash(agentmail:*)"]
   }
 }
 ```
@@ -154,21 +154,33 @@ Repeat steps 1–4 (and 6) on every machine; `config init` takes a minute there 
 
 ## Updates
 
-ki-mailer keeps itself up to date. After a command it checks for a new GitHub release at most once a day (with a short timeout) and, by default, installs it right away. The new version is checked (`--version`) before it replaces the installed file. The message `ki-mailer updated from X to Y` appears on stderr.
+agentmail keeps itself up to date. After a command it checks for a new GitHub release at most once a day (with a short timeout) and, by default, installs it right away. The new version is checked (`--version`) before it replaces the installed file. The message `agentmail updated from X to Y` appears on stderr.
 
-- Update by hand: `ki-mailer update`
+- Update by hand: `agentmail update`
 - Only get a hint instead: `autoUpdate = "notify"` in the config
-- Disable: `autoUpdate = "off"` or the environment variable `KI_MAILER_NO_UPDATE_CHECK=1`
+- Disable: `autoUpdate = "off"` or the environment variable `AGENTMAIL_NO_UPDATE_CHECK=1`
 
-Updates use your `gh` login (`gh auth token`). Without `gh`, set a token with read access to the repository in `KI_MAILER_GITHUB_TOKEN` (or `GH_TOKEN` / `GITHUB_TOKEN`).
+Updates use your `gh` login (`gh auth token`). Without `gh`, set a token with read access to the repository in `AGENTMAIL_GITHUB_TOKEN` (or `GH_TOKEN` / `GITHUB_TOKEN`).
 
 When run from a source checkout (`dist/cli.mjs` inside this repository), automatic updates are skipped; use `git pull && pnpm install && pnpm build`.
 
-After an update, run `ki-mailer skill install` again to get the latest skill text.
+After an update, run `agentmail skill install` again to get the latest skill text.
+
+### Switching from ki-mailer
+
+Up to version 0.2.0 the tool was called `ki-mailer`. Old installations still update themselves, but the command keeps its old name. To switch on a machine:
+
+```sh
+mv ~/.local/bin/ki-mailer ~/.local/bin/agentmail
+mv ~/.config/ki-mailer ~/.config/agentmail     # optional: the old path is still read
+agentmail skill install                         # also removes the old ki-mailer skill
+```
+
+Old `KI_MAILER_*` environment variables still work, and the identities in the mailbox stay as they are. In `~/.claude/settings.json`, replace `Bash(ki-mailer:*)` with `Bash(agentmail:*)`.
 
 ## Usage
 
-Add `--json` to any command for machine-readable output. `ki-mailer <command> --help` lists all options.
+Add `--json` to any command for machine-readable output. `agentmail <command> --help` lists all options.
 
 | Command | What it does |
 |---|---|
@@ -195,9 +207,9 @@ Exit codes: `0` ok, `1` error, `2` wrong usage, `3` `wait` timed out, `4` sendin
 ### Example: signing up for a service
 
 ```sh
-ADDR=$(ki-mailer identity new --purpose "Account at example.com")
+ADDR=$(agentmail identity new --purpose "Account at example.com")
 # … submit the sign-up form with $ADDR …
-ki-mailer --json wait --to "$ADDR" --from example.com --timeout 120
+agentmail --json wait --to "$ADDR" --from example.com --timeout 120
 # → "codes": [{ "value": "482913", … }], "links": [{ "kind": "verification", "url": "…" }]
 ```
 
@@ -210,7 +222,7 @@ ki-mailer --json wait --to "$ADDR" --from example.com --timeout 120
 | Sent mail and sending limit | Sent folder. The limit counts the mails of an identity there in the last hour, so it applies across all machines. |
 | Spam | The spam folder (`\Junk`) is watched together with the inbox, because sign-up mail often ends up there. |
 
-Mail to addresses that are not an identity (e.g. spam to random addresses on the catch-all domain) is hidden unless you pass `--all`. ki-mailer never deletes or moves incoming mail; it only sets its read keyword, stores sent mail and maintains the identities folder.
+Mail to addresses that are not an identity (e.g. spam to random addresses on the catch-all domain) is hidden unless you pass `--all`. agentmail never deletes or moves incoming mail; it only sets its read keyword, stores sent mail and maintains the identities folder.
 
 Codes and links are detected heuristically: codes of 4–8 characters near words like "code", "verification", "Bestätigungscode", and links classified as `verification`, `reset`, `magic`, `unsubscribe` or `other`. If detection misses something, the full text is always included.
 
@@ -218,15 +230,15 @@ Codes and links are detected heuristically: codes of 4–8 characters near words
 
 | Problem | Solution |
 |---|---|
-| `config file not found` | Run `ki-mailer config init` (step 3) or set `KI_MAILER_CONFIG`. |
+| `config file not found` | Run `agentmail config init` (step 3) or set `AGENTMAIL_CONFIG`. |
 | Mail shows only the address as sender | Set `fromName` in the config, or create the identity with `--name`. Identities created before 0.2.0 have no name of their own and use `fromName`. |
-| `cannot log in to IMAP server … Authentication failed` | Check `account.user` / `account.password` (or `KI_MAILER_PASSWORD`). |
+| `cannot log in to IMAP server … Authentication failed` | Check `account.user` / `account.password` (or `AGENTMAIL_PASSWORD`). |
 | `getaddrinfo ENOTFOUND` | Wrong `imap.host` / `smtp.host`. Compare with your provider's settings or the MX record of the domain. |
 | `sending failed: …` | Check `smtp.port` / `smtp.secure` (465 → `true`, 587 → `false`) and that the provider allows sending with addresses of the domain. |
-| `warning: … is readable by others` | `chmod 600 ~/.config/ki-mailer/config.toml` |
+| `warning: … is readable by others` | `chmod 600 ~/.config/agentmail/config.toml` |
 | `message id … is no longer valid` | The folder was reset on the server; run `inbox` again to get current ids. |
 | `rate limit reached` | Wait, or raise `limits.perIdentityPerHour` if that is intended. |
-| Update fails with `no GitHub access` | `gh auth login`, or set `KI_MAILER_GITHUB_TOKEN`. |
+| Update fails with `no GitHub access` | `gh auth login`, or set `AGENTMAIL_GITHUB_TOKEN`. |
 | Mail is missing from `inbox` | It was sent to an address that is not an identity; check with `inbox --all`. |
 
 ## Development
@@ -248,4 +260,4 @@ Run the local build with `node dist/cli.mjs …`. `src/generated.ts` (version an
 git tag v0.2.0 && git push origin main v0.2.0
 ```
 
-The GitHub Action tests and builds every push. For `v*` tags it also creates a GitHub release with `ki-mailer.mjs` and `SKILL.md`; installed copies pick it up through the update check.
+The GitHub Action tests and builds every push. For `v*` tags it also creates a GitHub release with `agentmail.mjs` and `SKILL.md`; installed copies pick it up through the update check.

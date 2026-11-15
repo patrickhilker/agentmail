@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from "commander";
-import { configPath, loadConfig, type Config } from "./config.ts";
+import { configPath, loadConfig, withLegacyEnv, type Config } from "./config.ts";
 import { ConfigError } from "./config.ts";
 import { initConfig, writeConfigFile } from "./config-init.ts";
 import { confirm, input, password } from "@inquirer/prompts";
@@ -48,7 +48,7 @@ async function readStdin(): Promise<string> {
 }
 
 export function buildProgram(): Command {
-  const program = new Command("ki-mailer")
+  const program = new Command("agentmail")
     .description("Email for AI agents on a catch-all IMAP/SMTP mailbox")
     .version(VERSION)
     .option("--json", "machine-readable JSON output")
@@ -219,7 +219,7 @@ export function buildProgram(): Command {
     .command("skill")
     .description("Claude Code skill")
     .command("install")
-    .description("install the ki-mailer skill for Claude Code")
+    .description("install the agentmail skill for Claude Code")
     .option("--dir <dir>", "skills directory", defaultSkillDir())
     .action(async (opts: { dir: string }, cmd: Command) => {
       const path = await installSkill(opts.dir);
@@ -228,7 +228,7 @@ export function buildProgram(): Command {
 
   program
     .command("update")
-    .description("update ki-mailer to the latest GitHub release")
+    .description("update agentmail to the latest GitHub release")
     .action(async (_opts: unknown, cmd: Command) => {
       skipAutoUpdate = true;
       const deps = await defaultDeps(VERSION);
@@ -250,8 +250,8 @@ export function buildProgram(): Command {
     .option("--domain <domain>", "catch-all domain (repeatable)", (v: string, prev: string[] = []) => [...prev, v])
     .option("--user <login>", "mailbox login (default: inbox@<domain>)")
     .option("--from-name <name>", "default sender name shown in the From header")
-    .option("--password-stdin", "read the password from stdin (otherwise KI_MAILER_PASSWORD or a prompt)")
-    .option("--no-store-password", "do not write the password into the config (use KI_MAILER_PASSWORD instead)")
+    .option("--password-stdin", "read the password from stdin (otherwise AGENTMAIL_PASSWORD or a prompt)")
+    .option("--no-store-password", "do not write the password into the config (use AGENTMAIL_PASSWORD instead)")
     .option("--imap-host <host>", "IMAP server (default: MX host of the domain)")
     .option("--imap-port <port>", "IMAP port (993 TLS, 143 STARTTLS)", (v: string) => Number.parseInt(v, 10))
     .option("--smtp-host <host>", "SMTP server (default: IMAP server)")
@@ -316,7 +316,7 @@ export function buildProgram(): Command {
           result,
           () =>
             `config written to ${result.path}${result.checked ? " (IMAP and SMTP login ok)" : " (connection not tested)"}\n` +
-            "next: ki-mailer skill install",
+            "next: agentmail skill install",
           jsonFlag(cmd),
         );
       },
@@ -359,6 +359,7 @@ export function buildProgram(): Command {
 }
 
 export async function main(argv: string[]): Promise<number> {
+  process.env = withLegacyEnv(process.env);
   const program = buildProgram();
   try {
     await program.parseAsync(argv);

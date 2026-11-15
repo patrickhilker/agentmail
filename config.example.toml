@@ -1,6 +1,6 @@
-# ki-mailer configuration
-# Location: ~/.config/ki-mailer/config.toml (or $XDG_CONFIG_HOME/ki-mailer/config.toml, or $KI_MAILER_CONFIG)
-# If you store the password here, run: chmod 600 ~/.config/ki-mailer/config.toml
+# agentmail configuration
+# Location: ~/.config/agentmail/config.toml (or $XDG_CONFIG_HOME/agentmail/config.toml, or $AGENTMAIL_CONFIG)
+# If you store the password here, run: chmod 600 ~/.config/agentmail/config.toml
 
 # Catch-all domain(s). The first one is used for new identities.
 domains = ["agents.example.com"]
@@ -20,7 +20,7 @@ secure = true
 
 [account]
 user = "inbox@agents.example.com"
-# Alternatively set KI_MAILER_PASSWORD in the environment.
+# Alternatively set AGENTMAIL_PASSWORD in the environment.
 password = "change-me"
 
 [limits]
@@ -38,5 +38,5 @@ perIdentityPerHour = 20
 # appendSent = true   # set false if your provider stores SMTP-sent mail in Sent itself
 
 # Updates: "install" (default) installs new releases automatically (checked at most once a day),
-# "notify" only prints a hint, "off" disables the check. Manual update: ki-mailer update
+# "notify" only prints a hint, "off" disables the check. Manual update: agentmail update
 # autoUpdate = "install"

@@ -8,8 +8,8 @@ import { UserError } from "./errors.ts";
 
 const run = promisify(execFile);
 
-export const DEFAULT_REPO = "patrickhilker/ki-mailer";
-export const ASSET_NAME = "ki-mailer.mjs";
+export const DEFAULT_REPO = "patrickhilker/agentmail";
+export const ASSET_NAME = "agentmail.mjs";
 const DAY_MS = 86_400_000;
 const CHECK_TIMEOUT_MS = 5_000;
 
@@ -46,14 +46,14 @@ export function shouldCheck(state: { checkedAt: number } | null, now: number): b
 export async function isSourceCheckout(path: string): Promise<boolean> {
   try {
     const pkg: unknown = JSON.parse(await readFile(join(dirname(path), "..", "package.json"), "utf8"));
-    return typeof pkg === "object" && pkg !== null && "name" in pkg && pkg.name === "ki-mailer";
+    return typeof pkg === "object" && pkg !== null && "name" in pkg && pkg.name === "agentmail";
   } catch {
     return false;
   }
 }
 
 export async function githubToken(env: Record<string, string | undefined> = process.env): Promise<string | null> {
-  const fromEnv = env.KI_MAILER_GITHUB_TOKEN ?? env.GH_TOKEN ?? env.GITHUB_TOKEN;
+  const fromEnv = env.AGENTMAIL_GITHUB_TOKEN ?? env.GH_TOKEN ?? env.GITHUB_TOKEN;
   if (fromEnv) return fromEnv;
   try {
     const { stdout } = await run("gh", ["auth", "token"], { timeout: CHECK_TIMEOUT_MS });
@@ -72,11 +72,11 @@ async function api(deps: UpdateDeps, url: string, accept: string, timeoutMs: num
   const token = await deps.token();
   if (!token) {
     throw new UserError(
-      `no GitHub access for ${deps.repo}: run 'gh auth login' or set KI_MAILER_GITHUB_TOKEN / GITHUB_TOKEN`,
+      `no GitHub access for ${deps.repo}: run 'gh auth login' or set AGENTMAIL_GITHUB_TOKEN / GITHUB_TOKEN`,
     );
   }
   const res = await deps.fetch(url, {
-    headers: { authorization: `Bearer ${token}`, accept, "user-agent": "ki-mailer", "x-github-api-version": "2022-11-28" },
+    headers: { authorization: `Bearer ${token}`, accept, "user-agent": "agentmail", "x-github-api-version": "2022-11-28" },
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new UserError(`GitHub request failed (${res.status}) for ${url}`);
@@ -123,11 +123,11 @@ export async function performUpdate(deps: UpdateDeps): Promise<{ updated: boolea
 
 export async function defaultDeps(currentVersion: string): Promise<UpdateDeps> {
   const script = process.argv[1];
-  if (!script) throw new UserError("cannot determine the installed ki-mailer file");
+  if (!script) throw new UserError("cannot determine the installed agentmail file");
   return {
     fetch,
     token: () => githubToken(),
-    repo: process.env.KI_MAILER_REPO ?? DEFAULT_REPO,
+    repo: process.env.AGENTMAIL_REPO ?? DEFAULT_REPO,
     currentVersion,
     installPath: await realpath(script),
     nodePath: process.execPath,
@@ -136,7 +136,7 @@ export async function defaultDeps(currentVersion: string): Promise<UpdateDeps> {
 
 function statePath(): string {
   const base = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
-  return join(base, "ki-mailer", "update-check.json");
+  return join(base, "agentmail", "update-check.json");
 }
 
 async function readState(): Promise<{ checkedAt: number } | null> {
@@ -155,7 +155,7 @@ async function writeState(now: number): Promise<void> {
 
 /** Daily background check after a command; never throws. */
 export async function autoUpdate(mode: AutoUpdateMode, currentVersion: string): Promise<void> {
-  if (mode === "off" || process.env.KI_MAILER_NO_UPDATE_CHECK) return;
+  if (mode === "off" || process.env.AGENTMAIL_NO_UPDATE_CHECK) return;
   try {
     const deps = await defaultDeps(currentVersion);
     if (await isSourceCheckout(deps.installPath)) return;
@@ -168,12 +168,12 @@ export async function autoUpdate(mode: AutoUpdateMode, currentVersion: string): 
     if (mode === "notify") {
       const latest = await latestRelease(limited);
       if (compareVersions(latest.version, currentVersion) > 0) {
-        process.stderr.write(`ki-mailer ${latest.version} is available (installed: ${currentVersion}); run 'ki-mailer update'\n`);
+        process.stderr.write(`agentmail ${latest.version} is available (installed: ${currentVersion}); run 'agentmail update'\n`);
       }
       return;
     }
     const result = await performUpdate(limited);
-    if (result.updated) process.stderr.write(`ki-mailer updated from ${result.from} to ${result.to}\n`);
+    if (result.updated) process.stderr.write(`agentmail updated from ${result.from} to ${result.to}\n`);
   } catch {
     // update checks must never break the actual command
   }

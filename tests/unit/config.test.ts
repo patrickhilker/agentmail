@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, configPath, parseConfig } from "../../src/config.ts";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ConfigError, configPath, loadConfig, parseConfig, withLegacyEnv } from "../../src/config.ts";
 
 const minimal = `
 domains = ["example.test"]
@@ -70,14 +73,14 @@ globalPerHour = 50
     expect(() => parseConfig(`autoUpdate = "always"\n${minimal}`, {})).toThrow(/autoUpdate/);
   });
 
-  it("KI_MAILER_PASSWORD overrides file password", () => {
-    expect(parseConfig(minimal, { KI_MAILER_PASSWORD: "from-env" }).account.password).toBe("from-env");
+  it("AGENTMAIL_PASSWORD overrides file password", () => {
+    expect(parseConfig(minimal, { AGENTMAIL_PASSWORD: "from-env" }).account.password).toBe("from-env");
   });
 
-  it("missing password throws ConfigError mentioning KI_MAILER_PASSWORD", () => {
+  it("missing password throws ConfigError mentioning AGENTMAIL_PASSWORD", () => {
     const toml = minimal.replace('password = "s3cret-pass"', "");
     expect(() => parseConfig(toml, {})).toThrow(ConfigError);
-    expect(() => parseConfig(toml, {})).toThrow(/KI_MAILER_PASSWORD/);
+    expect(() => parseConfig(toml, {})).toThrow(/AGENTMAIL_PASSWORD/);
   });
 
   it("invalid config error lists the field path and never contains the password value", () => {
@@ -95,14 +98,14 @@ globalPerHour = 50
 });
 
 describe("configPath", () => {
-  it("prefers KI_MAILER_CONFIG", () => {
-    expect(configPath({ KI_MAILER_CONFIG: "/x/c.toml", HOME: "/h" })).toBe("/x/c.toml");
+  it("prefers AGENTMAIL_CONFIG", () => {
+    expect(configPath({ AGENTMAIL_CONFIG: "/x/c.toml", HOME: "/h" })).toBe("/x/c.toml");
   });
   it("uses XDG_CONFIG_HOME", () => {
-    expect(configPath({ XDG_CONFIG_HOME: "/xdg", HOME: "/h" })).toBe("/xdg/ki-mailer/config.toml");
+    expect(configPath({ XDG_CONFIG_HOME: "/xdg", HOME: "/h" })).toBe("/xdg/agentmail/config.toml");
   });
   it("falls back to ~/.config", () => {
-    expect(configPath({ HOME: "/h" })).toBe("/h/.config/ki-mailer/config.toml");
+    expect(configPath({ HOME: "/h" })).toBe("/h/.config/agentmail/config.toml");
   });
 });
 
@@ -110,5 +113,24 @@ describe("fromName", () => {
   it("is optional and parsed when set", () => {
     expect(parseConfig(minimal, {}).fromName).toBeUndefined();
     expect(parseConfig(`fromName = "Assistenz Müller"\n${minimal}`, {}).fromName).toBe("Assistenz Müller");
+  });
+});
+
+describe("legacy ki-mailer names", () => {
+  it("maps KI_MAILER_* variables to AGENTMAIL_* without overriding new ones", () => {
+    expect(withLegacyEnv({ KI_MAILER_PASSWORD: "old", KI_MAILER_CONFIG: "/c", AGENTMAIL_CONFIG: "/new", HOME: "/h" })).toEqual({
+      KI_MAILER_PASSWORD: "old",
+      KI_MAILER_CONFIG: "/c",
+      AGENTMAIL_PASSWORD: "old",
+      AGENTMAIL_CONFIG: "/new",
+      HOME: "/h",
+    });
+  });
+
+  it("loads ~/.config/ki-mailer/config.toml when the new path does not exist", async () => {
+    const home = await mkdtemp(join(tmpdir(), "am-home-"));
+    await mkdir(join(home, ".config", "ki-mailer"), { recursive: true });
+    await writeFile(join(home, ".config", "ki-mailer", "config.toml"), minimal, { mode: 0o600 });
+    expect((await loadConfig({ HOME: home })).account.user).toBe("inbox@example.test");
   });
 });

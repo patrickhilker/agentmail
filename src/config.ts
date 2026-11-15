@@ -81,9 +81,9 @@ export function parseConfig(toml: string, env: Env): Config {
     throw new ConfigError(`invalid config: ${issues}`);
   }
   const c = result.data;
-  const password = env.KI_MAILER_PASSWORD ?? c.account.password;
+  const password = env.AGENTMAIL_PASSWORD ?? c.account.password;
   if (!password) {
-    throw new ConfigError("no password configured: set account.password in the config or KI_MAILER_PASSWORD");
+    throw new ConfigError("no password configured: set account.password in the config or AGENTMAIL_PASSWORD");
   }
   const folders: Config["folders"] = {};
   if (c.folders.inbox) folders.inbox = c.folders.inbox;
@@ -108,22 +108,44 @@ export function parseConfig(toml: string, env: Env): Config {
   return config;
 }
 
-export function configPath(env: Env): string {
-  if (env.KI_MAILER_CONFIG) return env.KI_MAILER_CONFIG;
+/** The tool was called ki-mailer before 0.3.0: KI_MAILER_* variables still work. */
+export function withLegacyEnv(env: Env): Env {
+  const out: Env = { ...env };
+  for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith("KI_MAILER_")) continue;
+    const name = `AGENTMAIL_${key.slice("KI_MAILER_".length)}`;
+    if (out[name] === undefined) out[name] = value;
+  }
+  return out;
+}
+
+function legacyConfigPath(env: Env): string {
   const base = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), ".config");
   return join(base, "ki-mailer", "config.toml");
 }
 
+export function configPath(env: Env): string {
+  if (env.AGENTMAIL_CONFIG) return env.AGENTMAIL_CONFIG;
+  const base = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), ".config");
+  return join(base, "agentmail", "config.toml");
+}
+
 export async function loadConfig(env: Env = process.env): Promise<Config> {
-  const path = configPath(env);
+  let path = configPath(env);
   let text: string;
   try {
     text = await readFile(path, "utf8");
   } catch {
-    throw new ConfigError(`config file not found: ${path} (see config.example.toml)`);
+    const legacy = env.AGENTMAIL_CONFIG ? undefined : legacyConfigPath(env);
+    const legacyText = legacy ? await readFile(legacy, "utf8").catch(() => undefined) : undefined;
+    if (!legacy || legacyText === undefined) {
+      throw new ConfigError(`config file not found: ${path} (run 'agentmail config init')`);
+    }
+    path = legacy;
+    text = legacyText;
   }
   const config = parseConfig(text, env);
-  if (!env.KI_MAILER_PASSWORD && /^\s*password\s*=/m.test(text)) {
+  if (!env.AGENTMAIL_PASSWORD && /^\s*password\s*=/m.test(text)) {
     const mode = (await stat(path)).mode & 0o077;
     if (mode !== 0) process.stderr.write(`warning: ${path} is readable by others; run chmod 600 on it\n`);
   }

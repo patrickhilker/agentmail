@@ -50,12 +50,12 @@ jobs:
 
       - name: Smoke test the bundle
         run: |
-          mkdir -p /tmp/kim && cp dist/cli.mjs /tmp/kim/ki-mailer.mjs
-          test "$(node /tmp/kim/ki-mailer.mjs --version)" = "$(node -p 'require("./package.json").version')"
+          mkdir -p /tmp/am && cp dist/cli.mjs /tmp/am/agentmail.mjs
+          test "$(node /tmp/am/agentmail.mjs --version)" = "$(node -p 'require("./package.json").version')"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ki-mailer
+          name: agentmail
           path: |
             dist/cli.mjs
             skill/SKILL.md
@@ -72,7 +72,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: ki-mailer
+          name: agentmail
           path: artifact
 
       - name: Check tag matches package version
@@ -82,6 +82,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp artifact/dist/cli.mjs agentmail.mjs
+          # Installations from before the rename (ki-mailer <= 0.2.0) update from this asset name.
           cp artifact/dist/cli.mjs ki-mailer.mjs
           cp artifact/skill/SKILL.md SKILL.md
-          gh release create "$GITHUB_REF_NAME" ki-mailer.mjs SKILL.md --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" agentmail.mjs ki-mailer.mjs SKILL.md --title "$GITHUB_REF_NAME" --generate-notes

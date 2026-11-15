@@ -13,7 +13,7 @@ function fakeDeps(over: Partial<InitDeps> = {}): InitDeps & { written: Map<strin
   const checked: Config[] = [];
   const prompts: string[] = [];
   return {
-    path: "/cfg/ki-mailer/config.toml",
+    path: "/cfg/agentmail/config.toml",
     env: {},
     interactive: false,
     prompter: {
@@ -81,7 +81,7 @@ describe("renderConfig", () => {
       smtp: { host: "imap.test", port: 465, secure: true },
     });
     expect(text).not.toMatch(/password\s*=/);
-    expect(parseConfig(text, { KI_MAILER_PASSWORD: "x" }).account.password).toBe("x");
+    expect(parseConfig(text, { AGENTMAIL_PASSWORD: "x" }).account.password).toBe("x");
   });
 });
 
@@ -122,8 +122,8 @@ describe("initConfig", () => {
     expect(deps.written.size).toBe(0);
   });
 
-  it("uses KI_MAILER_PASSWORD and does not store it with --no-store-password", async () => {
-    const deps = fakeDeps({ env: { KI_MAILER_PASSWORD: "env-pass" } });
+  it("uses AGENTMAIL_PASSWORD and does not store it with --no-store-password", async () => {
+    const deps = fakeDeps({ env: { AGENTMAIL_PASSWORD: "env-pass" } });
     await initConfig({ ...fullFlags, passwordStdin: false, storePassword: false }, deps);
     const text = deps.written.get(deps.path) ?? "";
     expect(text).not.toMatch(/password\s*=/);
@@ -188,7 +188,7 @@ describe("initConfig", () => {
 
 describe("writeConfigFile", () => {
   it("creates directories and writes the file with mode 600, also over an existing file", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ki-mailer-init-"));
+    const dir = await mkdtemp(join(tmpdir(), "agentmail-init-"));
     const path = join(dir, "nested", "config.toml");
     await writeConfigFile(path, "a = 1\n");
     expect(await readFile(path, "utf8")).toBe("a = 1\n");
