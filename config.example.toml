@@ -5,6 +5,9 @@
 # Catch-all domain(s). The first one is used for new identities.
 domains = ["agents.example.com"]
 
+# Sender name shown in the From header ("Name <address>"). Identities can have their own name.
+fromName = "Example Assistant"
+
 [imap]
 host = "mail.example.com"
 port = 993

@@ -105,3 +105,10 @@ describe("configPath", () => {
     expect(configPath({ HOME: "/h" })).toBe("/h/.config/ki-mailer/config.toml");
   });
 });
+
+describe("fromName", () => {
+  it("is optional and parsed when set", () => {
+    expect(parseConfig(minimal, {}).fromName).toBeUndefined();
+    expect(parseConfig(`fromName = "Assistenz Müller"\n${minimal}`, {}).fromName).toBe("Assistenz Müller");
+  });
+});

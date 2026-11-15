@@ -98,4 +98,19 @@ describe("sendMail", () => {
     expect(res.sentId).toBeNull();
     expect(await countMessages("INBOX.Sent")).toBe(0);
   });
+
+  it("uses a readable sender name: send option over identity name over config fromName", async () => {
+    const named = await openSession(testConfig({ fromName: "Default Name" }));
+    try {
+      await createIdentity(named, { local: "named-1", purpose: "x", name: "Jürgen Müller" });
+      await sendMail(named, input, transport());
+      expect((await simpleParser(await lastSent())).from?.value[0]).toEqual({ address: ME, name: "Default Name" });
+      await sendMail(named, { ...input, from: "named-1@example.test" }, transport());
+      expect((await simpleParser(await lastSent())).from?.value[0]).toEqual({ address: "named-1@example.test", name: "Jürgen Müller" });
+      await sendMail(named, { ...input, from: "named-1@example.test", fromName: "Team X" }, transport());
+      expect((await simpleParser(await lastSent())).from?.value[0]).toEqual({ address: "named-1@example.test", name: "Team X" });
+    } finally {
+      await closeSession(named);
+    }
+  });
 });

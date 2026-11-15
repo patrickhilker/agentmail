@@ -56,21 +56,37 @@ ki-mailer --version
 ### 3. Create the config
 
 ```sh
-mkdir -p ~/.config/ki-mailer
-curl -fsSL -H "Authorization: Bearer $(gh auth token)" \
-  -H "Accept: application/vnd.github.raw" \
-  https://api.github.com/repos/patrickhilker/ki-mailer/contents/config.example.toml \
-  -o ~/.config/ki-mailer/config.toml
-chmod 600 ~/.config/ki-mailer/config.toml
+ki-mailer config init
 ```
 
-Then edit `~/.config/ki-mailer/config.toml`. The minimum:
+It asks for the catch-all domain, the mailbox login (default `inbox@<domain>`), the sender name, the password (hidden input) and the IMAP server, which your provider's mail settings list. The domain's MX record is shown as a hint, but it is often a different host. SMTP uses the IMAP server on port 465 unless you change it.
+
+Before anything is written, `config init` logs in to IMAP and SMTP. If that fails, nothing is written. You can fix the input and run it again, or confirm that it should be saved anyway. The file is written to `~/.config/ki-mailer/config.toml` with mode 600 and never overwrites an existing config without asking (`--force` without a terminal).
+
+Without a terminal (scripts, provisioning), pass everything as options. The password comes from stdin or `KI_MAILER_PASSWORD`, never from the command line:
+
+```sh
+printf '%s' "$MAILBOX_PASSWORD" | ki-mailer config init \
+  --domain agents.example.com --user inbox@agents.example.com \
+  --imap-host mail.example.com --from-name "Example Assistant" --password-stdin
+```
+
+More options: `--smtp-host`, `--imap-port`/`--smtp-port` (143/587 switch to STARTTLS), `--no-store-password` (keep the password only in `KI_MAILER_PASSWORD`), `--no-check`, `--force`. See `ki-mailer config init --help`.
+
+The result is a short TOML file you can edit by hand later:
 
 ```toml
 domains = ["agents.example.com"]      # your catch-all domain
+fromName = "Example Assistant"         # sender name in the From header
 
 [imap]
 host = "mail.example.com"
+port = 993
+secure = true
+
+[smtp]
+port = 465
+secure = true
 
 [account]
 user = "inbox@agents.example.com"
@@ -82,6 +98,7 @@ All options:
 | Key | Default | Meaning |
 |---|---|---|
 | `domains` | – | Catch-all domain(s). The first one is used for new identities. |
+| `fromName` | none | Sender name in the From header (`Name <address>`) for identities without their own name. Without it, mail shows only the address. |
 | `imap.host` / `imap.port` / `imap.secure` | – / `993` / `true` | IMAP server. |
 | `smtp.host` / `smtp.port` / `smtp.secure` | `imap.host` / `465` / `true` | SMTP server. For port 587 set `secure = false` (STARTTLS is used automatically). |
 | `account.user` / `account.password` | – | Login for IMAP and SMTP. The environment variable `KI_MAILER_PASSWORD` overrides the password. |
@@ -95,13 +112,13 @@ All options:
 
 The config is looked up at `$KI_MAILER_CONFIG`, then `$XDG_CONFIG_HOME/ki-mailer/config.toml`, then `~/.config/ki-mailer/config.toml`.
 
-### 4. Check the connection
+### 4. Check the folders
 
 ```sh
 ki-mailer config check
 ```
 
-On first run this creates the folders `Sent` (if missing) and `Agent/Identities` in the mailbox and shows which folders and server features are used. If it fails, see [Troubleshooting](#troubleshooting).
+This shows which folders and server features are used. The folders `Sent` (if missing) and `Agent/Identities` were already created by `config init`. If something fails later, see [Troubleshooting](#troubleshooting).
 
 ### 5. Send a test mail
 
@@ -133,7 +150,7 @@ Start a new Claude Code session. Ask for something like "sign up for the newslet
 
 ### Installing on more machines
 
-Repeat steps 1–4 (and 6) on every machine. Because all state is in the mailbox, every machine immediately sees the same identities and mail.
+Repeat steps 1–4 (and 6) on every machine; `config init` takes a minute there too. Because all state is in the mailbox, every machine immediately sees the same identities and mail.
 
 ## Updates
 
@@ -155,17 +172,18 @@ Add `--json` to any command for machine-readable output. `ki-mailer <command> --
 
 | Command | What it does |
 |---|---|
-| `identity new --purpose <text> [--local <name>] [--domain <d>]` | Create an identity; prints the address. Without `--local` the address is generated from the purpose (e.g. `shop-xy-k3f9@…`). |
+| `identity new --purpose <text> [--name <n>] [--local <name>] [--domain <d>]` | Create an identity; prints the address. Without `--local` the address is generated from the purpose (e.g. `shop-xy-k3f9@…`). `--name` sets its own sender name instead of `fromName`. |
 | `identity list [--all]` | List identities (`--all` includes retired ones). |
 | `identity retire <address>` | Retire an identity. It stays as history and can never be created again. |
 | `inbox [--unread] [--identity <a>] [--all] [--limit 20]` | List received mail to your identities (inbox and spam), newest first. `*` marks unread mail. |
 | `read <id> [--full] [--mark-unread]` | Show a mail with detected codes, links and attachments; marks it as read. Quoted text is trimmed unless `--full`. |
 | `thread <id>` | Show the whole conversation, oldest first, including your sent replies. |
 | `wait --to <a> [--from <t>] [--subject <t>] [--timeout 120]` | Block until an unread mail to the address arrives, then show it (exit code 3 on timeout). |
-| `send --from <identity> --to <a> --subject <s> --body <t>` | Send a mail. Body also via `--body-file` or stdin; `--cc`, `--attach <file>`. |
+| `send --from <identity> --to <a> --subject <s> --body <t>` | Send a mail. Body also via `--body-file` or stdin; `--cc`, `--attach <file>`, `--from-name <n>` for a different sender name on this mail. |
 | `send --from <identity> --reply-to <id> --body <t>` | Reply in the thread to the original sender. |
 | `attachment save <id> [--out <dir>]` | Save all attachments of a mail. |
 | `watch [--identity <a>] [--all]` | Print new mail as it arrives (JSON Lines with `--json`) until stopped. |
+| `config init` | Create the config interactively (or from options) and test IMAP and SMTP login. |
 | `config check` | Test the connection and show folders and server features. |
 | `skill install [--dir <d>]` | Install the Claude Code skill. |
 | `update` | Install the latest release. |
@@ -187,7 +205,7 @@ ki-mailer --json wait --to "$ADDR" --from example.com --timeout 120
 
 | What | Where in the mailbox |
 |---|---|
-| Identities | Folder `Agent/Identities` (e.g. `INBOX.Agent.Identities`), one small mail per identity with address, purpose, creation time and host. Retired identities carry the keyword `$Retired`. |
+| Identities | Folder `Agent/Identities` (e.g. `INBOX.Agent.Identities`), one small mail per identity with address, optional sender name, purpose, creation time and host. Retired identities carry the keyword `$Retired`. |
 | Read status | IMAP keyword `$AgentRead` on each mail. Opening a mail in your own mail client does not mark it as read for the agent. (Falls back to `\Seen` if the server does not allow custom keywords.) |
 | Sent mail and sending limit | Sent folder. The limit counts the mails of an identity there in the last hour, so it applies across all machines. |
 | Spam | The spam folder (`\Junk`) is watched together with the inbox, because sign-up mail often ends up there. |
@@ -200,7 +218,8 @@ Codes and links are detected heuristically: codes of 4–8 characters near words
 
 | Problem | Solution |
 |---|---|
-| `config file not found` | Create `~/.config/ki-mailer/config.toml` (step 3) or set `KI_MAILER_CONFIG`. |
+| `config file not found` | Run `ki-mailer config init` (step 3) or set `KI_MAILER_CONFIG`. |
+| Mail shows only the address as sender | Set `fromName` in the config, or create the identity with `--name`. Identities created before 0.2.0 have no name of their own and use `fromName`. |
 | `cannot log in to IMAP server … Authentication failed` | Check `account.user` / `account.password` (or `KI_MAILER_PASSWORD`). |
 | `getaddrinfo ENOTFOUND` | Wrong `imap.host` / `smtp.host`. Compare with your provider's settings or the MX record of the domain. |
 | `sending failed: …` | Check `smtp.port` / `smtp.secure` (465 → `true`, 587 → `false`) and that the provider allows sending with addresses of the domain. |

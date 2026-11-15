@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { simpleParser } from "mailparser";
 import { UserError } from "./errors.ts";
-import { buildIdentityMessage, parseIdentityBody, type Identity } from "./identity-format.ts";
+import { buildIdentityMessage, parseIdentityBody, type Identity, type IdentityRecord } from "./identity-format.ts";
 import { withMailbox, type Session } from "./imap.ts";
 import { generateLocalpart, validateLocalpart } from "./localpart.ts";
 
@@ -38,8 +38,8 @@ async function readAll(s: Session): Promise<StoredIdentity[]> {
   });
 }
 
-function strip(i: StoredIdentity): Identity {
-  return { address: i.address, purpose: i.purpose, created: i.created, createdBy: i.createdBy, retired: i.retired };
+function strip({ uids: _uids, ...identity }: StoredIdentity): Identity {
+  return identity;
 }
 
 export async function listIdentities(s: Session, opts: { includeRetired: boolean }): Promise<Identity[]> {
@@ -52,7 +52,7 @@ export async function activeAddresses(s: Session): Promise<Set<string>> {
 
 export async function createIdentity(
   s: Session,
-  opts: { local?: string; domain?: string; purpose: string },
+  opts: { local?: string; domain?: string; purpose: string; name?: string },
 ): Promise<Identity> {
   const purpose = opts.purpose.trim();
   if (!purpose) throw new UserError("a purpose is required");
@@ -70,7 +70,9 @@ export async function createIdentity(
   if ((await readAll(s)).some((i) => i.address === address)) {
     throw new UserError(`identity ${address} already exists (addresses are never reused, even after retiring)`);
   }
-  const record = { address, purpose, created: new Date(), createdBy: hostname() };
+  const record: IdentityRecord = { address, purpose, created: new Date(), createdBy: hostname() };
+  const name = opts.name?.trim();
+  if (name) record.name = name;
   await s.client.append(s.folders.identities, buildIdentityMessage(record), ["\\Seen"]);
   return { ...record, retired: false };
 }

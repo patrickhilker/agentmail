@@ -1,5 +1,7 @@
 export interface Identity {
   address: string;
+  /** Display name used in the From header. */
+  name?: string;
   purpose: string;
   created: Date;
   createdBy: string;
@@ -17,6 +19,7 @@ export function buildIdentityMessage(i: IdentityRecord): string {
     "ki-mailer identity",
     "",
     `address: ${i.address}`,
+    ...(i.name ? [`name: ${oneLine(i.name)}`] : []),
     `purpose: ${oneLine(i.purpose)}`,
     `created: ${i.created.toISOString()}`,
     `createdBy: ${oneLine(i.createdBy)}`,
@@ -47,10 +50,13 @@ export function parseIdentityBody(text: string): IdentityRecord {
   if (!address || !created || Number.isNaN(Date.parse(created))) {
     throw new Error("not a valid identity record");
   }
-  return {
+  const record: IdentityRecord = {
     address: address.toLowerCase(),
     purpose: fields.get("purpose") ?? "",
     created: new Date(created),
     createdBy: fields.get("createdBy") ?? "",
   };
+  const name = fields.get("name");
+  if (name) record.name = name;
+  return record;
 }

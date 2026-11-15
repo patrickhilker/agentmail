@@ -5,13 +5,15 @@ import nodemailer, { type Transporter } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import type { Config } from "./config.ts";
 import { errorText, ExitCode, redact, UserError } from "./errors.ts";
-import { activeAddresses } from "./identities.ts";
+import { listIdentities } from "./identities.ts";
 import { encodeId } from "./ids.ts";
 import { withMailbox, type Session } from "./imap.ts";
 import { readMessage, searchUids } from "./messages.ts";
 
 export interface SendInput {
   from: string;
+  /** Display name for this mail; defaults to the identity's name, then config.fromName. */
+  fromName?: string;
   to: string[];
   cc: string[];
   subject?: string;
@@ -84,9 +86,11 @@ function cleanList(list: string[]): string[] {
 
 export async function sendMail(s: Session, input: SendInput, transport: Transporter): Promise<SendResult> {
   const from = input.from.trim().toLowerCase();
-  if (!(await activeAddresses(s)).has(from)) {
+  const identity = (await listIdentities(s, { includeRetired: false })).find((i) => i.address === from);
+  if (!identity) {
     throw new UserError(`${from} is not an active identity; create one with 'ki-mailer identity new'`);
   }
+  const fromName = input.fromName?.trim() || identity.name || s.config.fromName;
 
   let to = cleanList(input.to);
   const cc = cleanList(input.cc);
@@ -120,7 +124,7 @@ export async function sendMail(s: Session, input: SendInput, transport: Transpor
   const domain = from.split("@")[1] ?? "localhost";
   const messageId = `<${randomUUID()}@${domain}>`;
   const raw = await new MailComposer({
-    from,
+    from: fromName ? { name: fromName, address: from } : from,
     to,
     cc,
     subject,

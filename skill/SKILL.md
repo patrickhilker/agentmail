@@ -13,9 +13,11 @@ Always pass `--json` so you get machine-readable output. Run `ki-mailer <command
 
 - One identity per service or contact. Never reuse an identity across unrelated services.
 - Give every identity a clear purpose. It is stored in the mailbox and helps you (and others) later.
+- Mail goes out with a readable sender name (`Name <address>`). By default that is `fromName` from the config. When an identity needs a different name (e.g. the name the user gave you for an account), set it with `--name` at creation; for a single mail use `send --from-name`. Never invent names of real people.
 
 ```sh
 ki-mailer --json identity new --purpose "Account at example.com for project X"   # → address
+ki-mailer --json identity new --purpose "Support contact for shop X" --name "Team Example"
 ki-mailer --json identity list
 ki-mailer --json identity retire <address>    # only for identities you created and no longer need
 ```

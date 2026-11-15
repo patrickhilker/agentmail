@@ -1,6 +1,6 @@
 {
   "name": "ki-mailer",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Stateless email CLI for AI agents on top of a catch-all IMAP/SMTP mailbox",
   "type": "module",
   "private": true,
@@ -25,6 +25,7 @@
     "embed": "node scripts/embed.mjs"
   },
   "dependencies": {
+    "@inquirer/prompts": "8.8.0",
     "commander": "15.1.0",
     "html-to-text": "10.0.1",
     "imapflow": "2.11.0",

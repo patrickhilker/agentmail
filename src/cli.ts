@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from "commander";
-import { loadConfig, type Config } from "./config.ts";
+import { configPath, loadConfig, type Config } from "./config.ts";
 import { ConfigError } from "./config.ts";
+import { initConfig, writeConfigFile } from "./config-init.ts";
+import { confirm, input, password } from "@inquirer/prompts";
+import { resolveMx } from "node:dns/promises";
+import { access } from "node:fs/promises";
 import { errorText, ExitCode, redact, UserError } from "./errors.ts";
 import { createIdentity, listIdentities, retireIdentity } from "./identities.ts";
 import type { Identity } from "./identity-format.ts";
@@ -34,7 +38,7 @@ function jsonFlag(cmd: Command): boolean {
 }
 
 function identityLine(i: Identity): string {
-  return `${i.address}${i.retired ? "  [retired]" : ""}  ${i.purpose}  (created ${i.created.toISOString().slice(0, 10)} on ${i.createdBy})`;
+  return `${i.name ? `${i.name} <${i.address}>` : i.address}${i.retired ? "  [retired]" : ""}  ${i.purpose}  (created ${i.created.toISOString().slice(0, 10)} on ${i.createdBy})`;
 }
 
 async function readStdin(): Promise<string> {
@@ -59,7 +63,8 @@ export function buildProgram(): Command {
     .requiredOption("--purpose <text>", "what this address is used for")
     .option("--local <localpart>", "explicit local part (default: generated from purpose)")
     .option("--domain <domain>", "domain (default: first configured domain)")
-    .action(async (opts: { purpose: string; local?: string; domain?: string }, cmd: Command) => {
+    .option("--name <name>", "sender name shown in the From header (default: fromName from the config)")
+    .action(async (opts: { purpose: string; local?: string; domain?: string; name?: string }, cmd: Command) => {
       const created = await withSession((s) => createIdentity(s, opts));
       emit(created, () => created.address, jsonFlag(cmd));
     });
@@ -113,6 +118,7 @@ export function buildProgram(): Command {
     .command("send")
     .description("send a mail from one of your identities (body via --body, --body-file or stdin)")
     .requiredOption("--from <identity>", "sending identity")
+    .option("--from-name <name>", "sender name for this mail (default: the identity's name, then fromName)")
     .option("--to <addresses...>", "recipients (comma-separated or repeated)")
     .option("--cc <addresses...>", "cc recipients")
     .option("--subject <text>", "subject (default for replies: Re: <original>)")
@@ -122,7 +128,7 @@ export function buildProgram(): Command {
     .option("--attach <paths...>", "attach files")
     .action(
       async (
-        opts: { from: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; replyTo?: string; attach?: string[] },
+        opts: { from: string; fromName?: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; replyTo?: string; attach?: string[] },
         cmd: Command,
       ) => {
         let body = opts.body;
@@ -132,7 +138,7 @@ export function buildProgram(): Command {
         const result = await withSession((s) =>
           sendMail(
             s,
-            { from: opts.from, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
+            { from: opts.from, fromName: opts.fromName, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
             createSmtpTransport(s.config),
           ),
         );
@@ -239,6 +245,83 @@ export function buildProgram(): Command {
 
   const config = program.command("config").description("configuration");
   config
+    .command("init")
+    .description("create the config file (asks for missing values in a terminal) and test the connection")
+    .option("--domain <domain>", "catch-all domain (repeatable)", (v: string, prev: string[] = []) => [...prev, v])
+    .option("--user <login>", "mailbox login (default: inbox@<domain>)")
+    .option("--from-name <name>", "default sender name shown in the From header")
+    .option("--password-stdin", "read the password from stdin (otherwise KI_MAILER_PASSWORD or a prompt)")
+    .option("--no-store-password", "do not write the password into the config (use KI_MAILER_PASSWORD instead)")
+    .option("--imap-host <host>", "IMAP server (default: MX host of the domain)")
+    .option("--imap-port <port>", "IMAP port (993 TLS, 143 STARTTLS)", (v: string) => Number.parseInt(v, 10))
+    .option("--smtp-host <host>", "SMTP server (default: IMAP server)")
+    .option("--smtp-port <port>", "SMTP port (465 TLS, 587 STARTTLS)", (v: string) => Number.parseInt(v, 10))
+    .option("--no-check", "write the config without testing the connection")
+    .option("--force", "overwrite an existing config")
+    .action(
+      async (
+        opts: {
+          domain?: string[];
+          user?: string;
+          fromName?: string;
+          passwordStdin?: boolean;
+          storePassword: boolean;
+          imapHost?: string;
+          imapPort?: number;
+          smtpHost?: string;
+          smtpPort?: number;
+          check: boolean;
+          force?: boolean;
+        },
+        cmd: Command,
+      ) => {
+        skipAutoUpdate = true;
+        for (const port of [opts.imapPort, opts.smtpPort]) {
+          if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) {
+            throw new UserError("invalid port", ExitCode.usage);
+          }
+        }
+        const result = await initConfig(
+          { ...opts, force: opts.force === true },
+          {
+            path: configPath(process.env),
+            env: process.env,
+            interactive: process.stdin.isTTY === true && process.stdout.isTTY === true && !jsonFlag(cmd),
+            prompter: {
+              input: (message, def) => input({ message, ...(def ? { default: def } : {}) }),
+              password: (message) => password({ message, mask: true }),
+              confirm: (message, def) => confirm({ message, default: def }),
+            },
+            readStdin,
+            resolveMx: async (domain) => (await resolveMx(domain)).sort((a, b) => a.priority - b.priority)[0]?.exchange,
+            exists: (path) => access(path).then(() => true, () => false),
+            writeConfig: writeConfigFile,
+            check: async (c) => {
+              loadedConfig = c;
+              const s = await openSession(c);
+              await closeSession(s);
+              const transport = createSmtpTransport(c);
+              try {
+                await transport.verify();
+              } catch (e) {
+                throw new UserError(`SMTP login failed: ${errorText(e)}`);
+              } finally {
+                transport.close();
+              }
+            },
+            log: (message) => process.stderr.write(`${message}\n`),
+          },
+        );
+        emit(
+          result,
+          () =>
+            `config written to ${result.path}${result.checked ? " (IMAP and SMTP login ok)" : " (connection not tested)"}\n` +
+            "next: ki-mailer skill install",
+          jsonFlag(cmd),
+        );
+      },
+    );
+  config
     .command("check")
     .description("check IMAP connection, folders and server capabilities")
     .action(async (_opts: unknown, cmd: Command) => {
@@ -282,6 +365,7 @@ export async function main(argv: string[]): Promise<number> {
     if (!skipAutoUpdate) await autoUpdate(loadedConfig?.autoUpdate ?? "install", VERSION);
     return ExitCode.ok;
   } catch (e) {
+    if (e instanceof Error && e.name === "ExitPromptError") return ExitCode.error;
     if (e instanceof CommanderError) {
       return e.exitCode === 0 ? ExitCode.ok : ExitCode.usage;
     }

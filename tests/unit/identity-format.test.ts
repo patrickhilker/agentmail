@@ -29,4 +29,9 @@ describe("identity format", () => {
     const parsed = await simpleParser(buildIdentityMessage({ ...base, purpose: "line1\nline2\r\nline3" }));
     expect(parseIdentityBody(parsed.text ?? "").purpose).toBe("line1 line2 line3");
   });
+  it("round trips an optional display name", async () => {
+    const withName = { ...base, name: "Jürgen Müller" };
+    const parsed = await simpleParser(buildIdentityMessage(withName));
+    expect(parseIdentityBody(parsed.text ?? "")).toEqual(withName);
+  });
 });

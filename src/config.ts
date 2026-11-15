@@ -11,6 +11,8 @@ export interface Config {
   smtp: { host: string; port: number; secure: boolean };
   account: { user: string; password: string };
   domains: string[];
+  /** Default display name in the From header for identities without their own name. */
+  fromName?: string;
   folders: { inbox?: string; junk?: string; sent?: string; identities?: string };
   limits: { perIdentityPerHour: number; globalPerHour?: number };
   reservedLocalparts: string[];
@@ -45,6 +47,7 @@ const schema = z.object({
     password: z.string().optional(),
   }),
   domains: z.array(z.string().min(1)).min(1),
+  fromName: z.string().trim().min(1).optional(),
   folders: z
     .object({
       inbox: z.string().optional(),
@@ -89,7 +92,7 @@ export function parseConfig(toml: string, env: Env): Config {
   if (c.folders.identities) folders.identities = c.folders.identities;
   const limits: Config["limits"] = { perIdentityPerHour: c.limits.perIdentityPerHour };
   if (c.limits.globalPerHour !== undefined) limits.globalPerHour = c.limits.globalPerHour;
-  return {
+  const config: Config = {
     imap: c.imap,
     smtp: { host: c.smtp.host ?? c.imap.host, port: c.smtp.port, secure: c.smtp.secure },
     account: { user: c.account.user, password },
@@ -101,6 +104,8 @@ export function parseConfig(toml: string, env: Env): Config {
     appendSent: c.appendSent,
     autoUpdate: c.autoUpdate,
   };
+  if (c.fromName) config.fromName = c.fromName;
+  return config;
 }
 
 export function configPath(env: Env): string {
