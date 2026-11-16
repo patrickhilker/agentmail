@@ -17,7 +17,6 @@ domains = ["a.test", "b.test"]
 reservedLocalparts = ["boss"]
 waitLookbackSeconds = 60
 appendSent = false
-autoUpdate = "notify"
 [imap]
 host = "imap.test"
 port = 143
@@ -48,7 +47,6 @@ globalPerHour = 50
       reservedLocalparts: ["boss"],
       waitLookbackSeconds: 60,
       appendSent: false,
-      autoUpdate: "notify",
     });
   });
 
@@ -59,15 +57,10 @@ globalPerHour = 50
     expect(c.limits).toEqual({ perIdentityPerHour: 20 });
     expect(c.waitLookbackSeconds).toBe(300);
     expect(c.appendSent).toBe(true);
-    expect(c.autoUpdate).toBe("install");
     expect(c.folders).toEqual({});
     expect(c.reservedLocalparts).toEqual([
       "postmaster", "abuse", "admin", "root", "hostmaster", "webmaster", "noreply", "no-reply", "mailer-daemon",
     ]);
-  });
-
-  it("rejects an unknown autoUpdate mode", () => {
-    expect(() => parseConfig(`autoUpdate = "always"\n${minimal}`, {})).toThrow(/autoUpdate/);
   });
 
   it("AGENTMAIL_PASSWORD overrides file password", () => {

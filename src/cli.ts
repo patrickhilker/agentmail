@@ -16,12 +16,10 @@ import { getThread, listInbox, readMessage, saveAttachments } from "./messages.t
 import { waitFor, watch } from "./wait.ts";
 import { createSmtpTransport, sendMail } from "./send.ts";
 import { readFile } from "node:fs/promises";
-import { defaultSkillDir, installSkill } from "./skill.ts";
-import { autoUpdate, defaultDeps, isSourceCheckout, performUpdate } from "./update.ts";
+import { defaultSkillDir, installSkill, syncSkill } from "./skill.ts";
 import { VERSION } from "./generated.ts";
 
 let loadedConfig: Config | undefined;
-let skipAutoUpdate = false;
 
 async function withSession<T>(fn: (s: Session) => Promise<T>): Promise<T> {
   loadedConfig = await loadConfig();
@@ -178,8 +176,6 @@ export function buildProgram(): Command {
     .option("--identity <address>", "only mail to this identity")
     .option("--all", "include mail to addresses that are no identity")
     .action(async (opts: { identity?: string; all?: boolean }, cmd: Command) => {
-      // Long-running; don't delay the exit after Ctrl-C with an update check.
-      skipAutoUpdate = true;
       loadedConfig = await loadConfig();
       const json = jsonFlag(cmd);
       const ctrl = new AbortController();
@@ -226,22 +222,6 @@ export function buildProgram(): Command {
       emit({ installed: path }, () => `installed ${path}`, jsonFlag(cmd));
     });
 
-  program
-    .command("update")
-    .description("update agentmail to the latest GitHub release")
-    .action(async (_opts: unknown, cmd: Command) => {
-      skipAutoUpdate = true;
-      const deps = await defaultDeps(VERSION);
-      if (await isSourceCheckout(deps.installPath)) {
-        throw new UserError("running from a source checkout; update with 'git pull && pnpm install && pnpm build'");
-      }
-      const result = await performUpdate(deps);
-      emit(
-        result,
-        () => (result.updated ? `updated from ${result.from} to ${result.to}` : `already up to date (${result.from})`),
-        jsonFlag(cmd),
-      );
-    });
 
   const config = program.command("config").description("configuration");
   config
@@ -258,6 +238,7 @@ export function buildProgram(): Command {
     .option("--smtp-port <port>", "SMTP port (465 TLS, 587 STARTTLS)", (v: string) => Number.parseInt(v, 10))
     .option("--no-check", "write the config without testing the connection")
     .option("--force", "overwrite an existing config")
+    .option("--no-skill", "do not install the Claude Code skill")
     .action(
       async (
         opts: {
@@ -271,11 +252,11 @@ export function buildProgram(): Command {
           smtpHost?: string;
           smtpPort?: number;
           check: boolean;
+          skill: boolean;
           force?: boolean;
         },
         cmd: Command,
       ) => {
-        skipAutoUpdate = true;
         for (const port of [opts.imapPort, opts.smtpPort]) {
           if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) {
             throw new UserError("invalid port", ExitCode.usage);
@@ -310,13 +291,14 @@ export function buildProgram(): Command {
               }
             },
             log: (message) => process.stderr.write(`${message}\n`),
+            installSkill: () => installSkill(),
           },
         );
         emit(
           result,
           () =>
-            `config written to ${result.path}${result.checked ? " (IMAP and SMTP login ok)" : " (connection not tested)"}\n` +
-            "next: agentmail skill install",
+            `config written to ${result.path}${result.checked ? " (IMAP and SMTP login ok)" : " (connection not tested)"}` +
+            (result.skill ? `\nClaude Code skill installed: ${result.skill}` : ""),
           jsonFlag(cmd),
         );
       },
@@ -362,7 +344,7 @@ export async function main(argv: string[]): Promise<number> {
   const program = buildProgram();
   try {
     await program.parseAsync(argv);
-    if (!skipAutoUpdate) await autoUpdate(loadedConfig?.autoUpdate ?? "install", VERSION);
+    await syncSkill().catch(() => false);
     return ExitCode.ok;
   } catch (e) {
     if (e instanceof Error && e.name === "ExitPromptError") return ExitCode.error;

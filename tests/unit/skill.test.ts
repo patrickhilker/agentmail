@@ -1,10 +1,10 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SKILL_MD, VERSION } from "../../src/generated.ts";
-import { installSkill } from "../../src/skill.ts";
+import { installSkill, syncSkill } from "../../src/skill.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -27,4 +27,19 @@ describe("skill", () => {
     await installSkill(dir);
   });
 
+
+  it("syncSkill refreshes an outdated installed skill", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "am-skill-"));
+    await mkdir(join(dir, "agentmail"), { recursive: true });
+    await writeFile(join(dir, "agentmail", "SKILL.md"), "old text");
+    expect(await syncSkill(dir)).toBe(true);
+    expect(await readFile(join(dir, "agentmail", "SKILL.md"), "utf8")).toBe(SKILL_MD);
+    expect(await syncSkill(dir)).toBe(false);
+  });
+
+  it("syncSkill never installs a skill that was not installed", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "am-skill-"));
+    expect(await syncSkill(dir)).toBe(false);
+    await expect(access(join(dir, "agentmail"))).rejects.toThrow();
+  });
 });

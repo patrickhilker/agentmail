@@ -6,9 +6,12 @@ import { parseConfig, type Config } from "../../src/config.ts";
 import { initConfig, renderConfig, writeConfigFile, type InitDeps, type InitOptions } from "../../src/config-init.ts";
 import { ExitCode, UserError } from "../../src/errors.ts";
 
-const baseOpts: InitOptions = { storePassword: true, force: false, check: true };
+const baseOpts: InitOptions = { storePassword: true, force: false, check: true, skill: true };
 
-function fakeDeps(over: Partial<InitDeps> = {}): InitDeps & { written: Map<string, string>; checked: Config[]; prompts: string[] } {
+function fakeDeps(
+  over: Partial<InitDeps> = {},
+): InitDeps & { written: Map<string, string>; checked: Config[]; prompts: string[]; skills: string[] } {
+  const skills: string[] = [];
   const written = new Map<string, string>();
   const checked: Config[] = [];
   const prompts: string[] = [];
@@ -42,7 +45,12 @@ function fakeDeps(over: Partial<InitDeps> = {}): InitDeps & { written: Map<strin
       checked.push(c);
     },
     log: () => undefined,
+    installSkill: async () => {
+      skills.push("installed");
+      return "/home/.claude/skills/agentmail/SKILL.md";
+    },
     written,
+    skills,
     checked,
     prompts,
     ...over,
@@ -89,7 +97,8 @@ describe("initConfig", () => {
   it("writes a checked config from flags without prompting", async () => {
     const deps = fakeDeps();
     const result = await initConfig(fullFlags, deps);
-    expect(result).toEqual({ path: deps.path, checked: true });
+    expect(result).toEqual({ path: deps.path, checked: true, skill: "/home/.claude/skills/agentmail/SKILL.md" });
+    expect(deps.skills).toEqual(["installed"]);
     expect(deps.prompts).toEqual([]);
     const c = parseConfig(deps.written.get(deps.path) ?? "", {});
     expect(c.domains).toEqual(["agents.example.test"]);
@@ -103,6 +112,20 @@ describe("initConfig", () => {
     const deps = fakeDeps();
     await initConfig({ ...fullFlags, fromName: "Assistenz Müller" }, deps);
     expect(parseConfig(deps.written.get(deps.path) ?? "", {}).fromName).toBe("Assistenz Müller");
+  });
+
+  it("does not install the skill with --no-skill or when nothing was written", async () => {
+    const deps = fakeDeps();
+    const result = await initConfig({ ...fullFlags, skill: false }, deps);
+    expect(result.skill).toBeUndefined();
+    expect(deps.skills).toEqual([]);
+    const failing = fakeDeps({
+      check: async () => {
+        throw new UserError("cannot log in");
+      },
+    });
+    await expect(initConfig(fullFlags, failing)).rejects.toThrow();
+    expect(failing.skills).toEqual([]);
   });
 
   it("derives secure=false for STARTTLS ports", async () => {

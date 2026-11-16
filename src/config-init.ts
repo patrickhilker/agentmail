@@ -16,6 +16,8 @@ export interface InitOptions {
   storePassword: boolean;
   force: boolean;
   check: boolean;
+  /** Also install the Claude Code skill after writing the config. */
+  skill: boolean;
 }
 
 export interface Prompter {
@@ -35,6 +37,7 @@ export interface InitDeps {
   writeConfig(path: string, text: string): Promise<void>;
   check(config: Config): Promise<void>;
   log(message: string): void;
+  installSkill(): Promise<string>;
 }
 
 export interface InitAnswers {
@@ -49,10 +52,11 @@ export interface InitAnswers {
 export interface InitResult {
   path: string;
   checked: boolean;
+  skill?: string;
 }
 
 const HEADER = `# agentmail configuration, created by 'agentmail config init'.
-# All options: https://github.com/patrickhilker/agentmail#3-create-the-config
+# All options: https://github.com/patrickhilker/agentmail#2-create-the-config-and-install-the-claude-code-skill
 `;
 
 export function renderConfig(a: InitAnswers): string {
@@ -168,7 +172,6 @@ export async function initConfig(opts: InitOptions, deps: InitDeps): Promise<Ini
         reservedLocalparts: DEFAULT_RESERVED_LOCALPARTS,
         waitLookbackSeconds: 300,
         appendSent: true,
-        autoUpdate: "off",
       });
       checked = true;
     } catch (e) {
@@ -178,5 +181,7 @@ export async function initConfig(opts: InitOptions, deps: InitDeps): Promise<Ini
     }
   }
   await deps.writeConfig(deps.path, renderConfig(answers));
-  return { path: deps.path, checked };
+  const result: InitResult = { path: deps.path, checked };
+  if (opts.skill) result.skill = await deps.installSkill();
+  return result;
 }
