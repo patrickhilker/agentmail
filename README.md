@@ -166,18 +166,6 @@ When run from a source checkout (`dist/cli.mjs` inside this repository), automat
 
 After an update, run `agentmail skill install` again to get the latest skill text.
 
-### Switching from ki-mailer
-
-Up to version 0.2.0 the tool was called `ki-mailer`. Old installations still update themselves, but the command keeps its old name. To switch on a machine:
-
-```sh
-mv ~/.local/bin/ki-mailer ~/.local/bin/agentmail
-mv ~/.config/ki-mailer ~/.config/agentmail     # optional: the old path is still read
-agentmail skill install                         # also removes the old ki-mailer skill
-```
-
-Old `KI_MAILER_*` environment variables still work, and the identities in the mailbox stay as they are. In `~/.claude/settings.json`, replace `Bash(ki-mailer:*)` with `Bash(agentmail:*)`.
-
 ## Usage
 
 Add `--json` to any command for machine-readable output. `agentmail <command> --help` lists all options.

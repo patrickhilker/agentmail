@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Command, CommanderError } from "commander";
-import { configPath, loadConfig, withLegacyEnv, type Config } from "./config.ts";
+import { configPath, loadConfig, type Config } from "./config.ts";
 import { ConfigError } from "./config.ts";
 import { initConfig, writeConfigFile } from "./config-init.ts";
 import { confirm, input, password } from "@inquirer/prompts";
@@ -359,7 +359,6 @@ export function buildProgram(): Command {
 }
 
 export async function main(argv: string[]): Promise<number> {
-  process.env = withLegacyEnv(process.env);
   const program = buildProgram();
   try {
     await program.parseAsync(argv);

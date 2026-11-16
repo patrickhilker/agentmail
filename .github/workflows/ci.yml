@@ -83,7 +83,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp artifact/dist/cli.mjs agentmail.mjs
-          # Installations from before the rename (ki-mailer <= 0.2.0) update from this asset name.
-          cp artifact/dist/cli.mjs ki-mailer.mjs
           cp artifact/skill/SKILL.md SKILL.md
-          gh release create "$GITHUB_REF_NAME" agentmail.mjs ki-mailer.mjs SKILL.md --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" agentmail.mjs SKILL.md --title "$GITHUB_REF_NAME" --generate-notes

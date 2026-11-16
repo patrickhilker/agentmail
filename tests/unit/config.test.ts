@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { ConfigError, configPath, loadConfig, parseConfig, withLegacyEnv } from "../../src/config.ts";
+import { ConfigError, configPath, parseConfig } from "../../src/config.ts";
 
 const minimal = `
 domains = ["example.test"]
@@ -113,24 +110,5 @@ describe("fromName", () => {
   it("is optional and parsed when set", () => {
     expect(parseConfig(minimal, {}).fromName).toBeUndefined();
     expect(parseConfig(`fromName = "Assistenz Müller"\n${minimal}`, {}).fromName).toBe("Assistenz Müller");
-  });
-});
-
-describe("legacy ki-mailer names", () => {
-  it("maps KI_MAILER_* variables to AGENTMAIL_* without overriding new ones", () => {
-    expect(withLegacyEnv({ KI_MAILER_PASSWORD: "old", KI_MAILER_CONFIG: "/c", AGENTMAIL_CONFIG: "/new", HOME: "/h" })).toEqual({
-      KI_MAILER_PASSWORD: "old",
-      KI_MAILER_CONFIG: "/c",
-      AGENTMAIL_PASSWORD: "old",
-      AGENTMAIL_CONFIG: "/new",
-      HOME: "/h",
-    });
-  });
-
-  it("loads ~/.config/ki-mailer/config.toml when the new path does not exist", async () => {
-    const home = await mkdtemp(join(tmpdir(), "am-home-"));
-    await mkdir(join(home, ".config", "ki-mailer"), { recursive: true });
-    await writeFile(join(home, ".config", "ki-mailer", "config.toml"), minimal, { mode: 0o600 });
-    expect((await loadConfig({ HOME: home })).account.user).toBe("inbox@example.test");
   });
 });

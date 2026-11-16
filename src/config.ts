@@ -108,22 +108,6 @@ export function parseConfig(toml: string, env: Env): Config {
   return config;
 }
 
-/** The tool was called ki-mailer before 0.3.0: KI_MAILER_* variables still work. */
-export function withLegacyEnv(env: Env): Env {
-  const out: Env = { ...env };
-  for (const [key, value] of Object.entries(env)) {
-    if (!key.startsWith("KI_MAILER_")) continue;
-    const name = `AGENTMAIL_${key.slice("KI_MAILER_".length)}`;
-    if (out[name] === undefined) out[name] = value;
-  }
-  return out;
-}
-
-function legacyConfigPath(env: Env): string {
-  const base = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), ".config");
-  return join(base, "ki-mailer", "config.toml");
-}
-
 export function configPath(env: Env): string {
   if (env.AGENTMAIL_CONFIG) return env.AGENTMAIL_CONFIG;
   const base = env.XDG_CONFIG_HOME ?? join(env.HOME ?? homedir(), ".config");
@@ -131,18 +115,12 @@ export function configPath(env: Env): string {
 }
 
 export async function loadConfig(env: Env = process.env): Promise<Config> {
-  let path = configPath(env);
+  const path = configPath(env);
   let text: string;
   try {
     text = await readFile(path, "utf8");
   } catch {
-    const legacy = env.AGENTMAIL_CONFIG ? undefined : legacyConfigPath(env);
-    const legacyText = legacy ? await readFile(legacy, "utf8").catch(() => undefined) : undefined;
-    if (!legacy || legacyText === undefined) {
-      throw new ConfigError(`config file not found: ${path} (run 'agentmail config init')`);
-    }
-    path = legacy;
-    text = legacyText;
+    throw new ConfigError(`config file not found: ${path} (run 'agentmail config init')`);
   }
   const config = parseConfig(text, env);
   if (!env.AGENTMAIL_PASSWORD && /^\s*password\s*=/m.test(text)) {
