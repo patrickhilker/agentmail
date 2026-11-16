@@ -6,6 +6,7 @@ class Agentmail < Formula
   url "https://github.com/patrickhilker/agentmail/releases/download/v@VERSION@/agentmail.mjs"
   version "@VERSION@"
   sha256 "@SHA256@"
+  license "MIT"
 
   depends_on "node"
 

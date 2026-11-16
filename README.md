@@ -13,6 +13,7 @@ It sits on top of an ordinary **catch-all IMAP/SMTP mailbox** with its own domai
 - [How it works](#how-it-works)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
+- [License](#license)
 
 ## Requirements
 
@@ -224,7 +225,11 @@ Run the local build with `node dist/cli.mjs …`. `src/generated.ts` (version an
 **Releases:** bump `version` in `package.json`, run `pnpm embed`, commit, then tag and push:
 
 ```sh
-git tag v0.2.0 && git push origin main v0.2.0
+git tag v1.2.3 && git push origin main v1.2.3
 ```
 
 The GitHub Action tests and builds every push. For `v*` tags it also creates a GitHub release with `agentmail.mjs` and `SKILL.md` and updates the formula in [patrickhilker/homebrew-tap](https://github.com/patrickhilker/homebrew-tap) (template: `packaging/agentmail.rb`, pushed with the deploy key in the `TAP_DEPLOY_KEY` secret).
+
+## License
+
+[MIT](LICENSE)
