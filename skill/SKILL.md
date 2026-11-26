@@ -51,8 +51,10 @@ Ids look like `i42-k3f` (inbox), `s7-k3f` (spam) or `o9-k3f` (sent).
 
 ```sh
 agentmail --json send --from <identity> --to a@example.com --subject "..." --body "..."
-agentmail --json send --from <identity> --reply-to <id> --body "..."   # threaded reply to the original sender
+agentmail --json send --from <identity> --in-reply-to <id> --body "..."   # threaded reply to the original sender
 ```
+
+- When the user wants answers to go to them instead of to your identity, add `--reply-to <their address>`. Only do this when asked.
 
 - Long bodies: `--body-file <path>` or pipe the text via stdin.
 - Attach files with `--attach <path>`.

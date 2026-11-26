@@ -162,7 +162,8 @@ Add `--json` to any command for machine-readable output. `agentmail <command> --
 | `thread <id>` | Show the whole conversation, oldest first, including your sent replies. |
 | `wait --to <a> [--from <t>] [--subject <t>] [--timeout 120]` | Block until an unread mail to the address arrives, then show it (exit code 3 on timeout). |
 | `send --from <identity> --to <a> --subject <s> --body <t>` | Send a mail. Body also via `--body-file` or stdin; `--cc`, `--attach <file>`, `--from-name <n>` for a different sender name on this mail. |
-| `send --from <identity> --reply-to <id> --body <t>` | Reply in the thread to the original sender. |
+| `send --from <identity> --in-reply-to <id> --body <t>` | Reply in the thread to the original sender. |
+| `send … --reply-to <address>` | Set a Reply-To header so answers go to that address (e.g. yours) instead of the identity. |
 | `attachment save <id> [--out <dir>]` | Save all attachments of a mail. |
 | `watch [--identity <a>] [--all]` | Print new mail as it arrives (JSON Lines with `--json`) until stopped. |
 | `config init` | Create the config interactively (or from options) and test IMAP and SMTP login. |

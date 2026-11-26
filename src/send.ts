@@ -18,7 +18,10 @@ export interface SendInput {
   cc: string[];
   subject?: string;
   body: string;
-  replyTo?: string;
+  /** Id of the message this mail answers; sets threading headers. */
+  inReplyTo?: string;
+  /** Addresses for the Reply-To header; only set when given explicitly. */
+  replyTo?: string[];
   attachments: string[];
 }
 
@@ -95,10 +98,16 @@ export async function sendMail(s: Session, input: SendInput, transport: Transpor
   let to = cleanList(input.to);
   const cc = cleanList(input.cc);
   let subject = input.subject;
+  const replyTo = cleanList(input.replyTo ?? []);
+  for (const address of replyTo) {
+    if (!address.includes("@")) {
+      throw new UserError(`--reply-to expects an email address, got '${address}'; to answer a message use --in-reply-to <id>`, ExitCode.usage);
+    }
+  }
   let inReplyTo: string | undefined;
   let references: string[] | undefined;
-  if (input.replyTo) {
-    const orig = await readMessage(s, input.replyTo, { markRead: true, full: false });
+  if (input.inReplyTo) {
+    const orig = await readMessage(s, input.inReplyTo, { markRead: true, full: false });
     if (!to.length) {
       const target = orig.replyTo?.address ?? orig.from?.address;
       if (target) to = [target];
@@ -110,7 +119,7 @@ export async function sendMail(s: Session, input: SendInput, transport: Transpor
     }
   }
   if (!to.length) throw new UserError("no recipient: use --to", ExitCode.usage);
-  if (subject === undefined) throw new UserError("no subject: use --subject (or --reply-to)", ExitCode.usage);
+  if (subject === undefined) throw new UserError("no subject: use --subject (or --in-reply-to)", ExitCode.usage);
   for (const path of input.attachments) {
     try {
       await access(path);
@@ -127,6 +136,7 @@ export async function sendMail(s: Session, input: SendInput, transport: Transpor
     from: fromName ? { name: fromName, address: from } : from,
     to,
     cc,
+    ...(replyTo.length ? { replyTo } : {}),
     subject,
     text: input.body,
     messageId,

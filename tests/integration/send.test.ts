@@ -64,12 +64,25 @@ describe("sendMail", () => {
     );
     const [orig] = await listInbox(s, { unread: false, all: false, limit: 5 });
     if (!orig) throw new Error("missing");
-    await sendMail(s, { from: ME, to: [], cc: [], body: "Antwort", replyTo: orig.id, attachments: [] }, transport());
+    await sendMail(s, { from: ME, to: [], cc: [], body: "Antwort", inReplyTo: orig.id, attachments: [] }, transport());
     const parsed = await simpleParser(await lastSent());
     expect(parsed.inReplyTo).toBe("<q1@remote.example>");
     expect(parsed.references).toEqual(["<q0@remote.example>", "<q1@remote.example>"]);
     expect(parsed.subject).toBe("Re: Frage");
     expect(parsed.to && !Array.isArray(parsed.to) ? parsed.to.value[0]?.address : "").toBe("bob-replies@remote.example");
+  });
+
+  it("sets Reply-To only when given", async () => {
+    await sendMail(s, input, transport());
+    expect((await simpleParser(await lastSent())).replyTo).toBeUndefined();
+    await sendMail(s, { ...input, replyTo: ["Human <human@remote.example>"] }, transport());
+    const parsed = await simpleParser(await lastSent());
+    expect(parsed.replyTo?.value[0]?.address).toBe("human@remote.example");
+    expect(parsed.from?.value[0]?.address).toBe(ME);
+  });
+
+  it("rejects a message id passed as Reply-To address", async () => {
+    await expect(sendMail(s, { ...input, replyTo: ["i42-k3f"] }, transport())).rejects.toThrow(/--in-reply-to/);
   });
 
   it("enforces the per-identity hourly limit", async () => {

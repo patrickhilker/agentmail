@@ -119,14 +119,15 @@ export function buildProgram(): Command {
     .option("--from-name <name>", "sender name for this mail (default: the identity's name, then fromName)")
     .option("--to <addresses...>", "recipients (comma-separated or repeated)")
     .option("--cc <addresses...>", "cc recipients")
-    .option("--subject <text>", "subject (default for replies: Re: <original>)")
+    .option("--subject <text>", "subject (default with --in-reply-to: Re: <original>)")
     .option("--body <text>", "message body")
     .option("--body-file <path>", "read the body from a file")
-    .option("--reply-to <id>", "reply to this message (sets threading headers; default recipient: original sender)")
+    .option("--in-reply-to <id>", "answer this message (sets threading headers; default recipient: original sender)")
+    .option("--reply-to <addresses...>", "Reply-To header: replies go to these addresses instead of the sender")
     .option("--attach <paths...>", "attach files")
     .action(
       async (
-        opts: { from: string; fromName?: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; replyTo?: string; attach?: string[] },
+        opts: { from: string; fromName?: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; inReplyTo?: string; replyTo?: string[]; attach?: string[] },
         cmd: Command,
       ) => {
         let body = opts.body;
@@ -136,7 +137,7 @@ export function buildProgram(): Command {
         const result = await withSession((s) =>
           sendMail(
             s,
-            { from: opts.from, fromName: opts.fromName, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
+            { from: opts.from, fromName: opts.fromName, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, inReplyTo: opts.inReplyTo, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
             createSmtpTransport(s.config),
           ),
         );
