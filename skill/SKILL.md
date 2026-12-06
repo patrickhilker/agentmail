@@ -57,6 +57,7 @@ agentmail --json send --from <identity> --in-reply-to <id> --body "..."   # thre
 - When the user wants answers to go to them instead of to your identity, add `--reply-to <their address>`. Only do this when asked.
 
 - Long bodies: `--body-file <path>` or pipe the text via stdin.
+- Add `--markdown` when the body uses Markdown (headings, lists, links, bold). The recipient then sees it formatted; without the flag Markdown arrives as raw characters.
 - Attach files with `--attach <path>`.
 - Write plain text, be honest that you are an AI agent when it matters, and do not send unsolicited bulk mail.
 - Exit code 4 means the hourly sending limit was reached. Stop sending and tell the user; never work around the limit (e.g. by switching identities).

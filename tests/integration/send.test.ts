@@ -81,6 +81,15 @@ describe("sendMail", () => {
     expect(parsed.from?.value[0]?.address).toBe(ME);
   });
 
+  it("sends Markdown as text plus HTML alternative only when asked", async () => {
+    await sendMail(s, input, transport());
+    expect((await simpleParser(await lastSent())).html).toBe(false);
+    await sendMail(s, { ...input, body: "## Stand\n\n- **fertig**", markdown: true }, transport());
+    const parsed = await simpleParser(await lastSent());
+    expect(parsed.text?.trim()).toBe("## Stand\n\n- **fertig**");
+    expect(parsed.html).toContain("<strong>fertig</strong>");
+  });
+
   it("rejects a message id passed as Reply-To address", async () => {
     await expect(sendMail(s, { ...input, replyTo: ["i42-k3f"] }, transport())).rejects.toThrow(/--in-reply-to/);
   });

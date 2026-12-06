@@ -6,6 +6,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import type { Config } from "./config.ts";
 import { errorText, ExitCode, redact, UserError } from "./errors.ts";
 import { listIdentities } from "./identities.ts";
+import { markdownToHtml } from "./markdown.ts";
 import { encodeId } from "./ids.ts";
 import { withMailbox, type Session } from "./imap.ts";
 import { readMessage, searchUids } from "./messages.ts";
@@ -18,6 +19,8 @@ export interface SendInput {
   cc: string[];
   subject?: string;
   body: string;
+  /** Body is Markdown: send it as text plus a rendered HTML alternative. */
+  markdown?: boolean;
   /** Id of the message this mail answers; sets threading headers. */
   inReplyTo?: string;
   /** Addresses for the Reply-To header; only set when given explicitly. */
@@ -139,6 +142,7 @@ export async function sendMail(s: Session, input: SendInput, transport: Transpor
     ...(replyTo.length ? { replyTo } : {}),
     subject,
     text: input.body,
+    ...(input.markdown ? { html: markdownToHtml(input.body) } : {}),
     messageId,
     date: new Date(),
     inReplyTo,

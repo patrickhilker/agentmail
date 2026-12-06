@@ -181,6 +181,9 @@ importers:
       mailparser:
         specifier: 3.14.3
         version: 3.14.3
+      marked:
+        specifier: 18.4.0
+        version: 18.4.0
       node-html-parser:
         specifier: 9.0.7
         version: 9.0.7
@@ -1035,6 +1038,11 @@ packages:
   mailparser@3.14.3:
     resolution: {integrity: sha512-GFaKR2tMTDALRM9PQ3DkfOmWeLaRerjifEhCdUb4mM2+VtO+jZFhPMvQivvM/Df/51qYmH7msrreeQmdWjM2kw==}
     engines: {node: '>=20.0.0'}
+
+  marked@18.4.0:
+    resolution: {integrity: sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==}
+    engines: {node: '>= 20'}
+    hasBin: true
 
   mute-stream@4.0.0:
     resolution: {integrity: sha512-gSrprq0fJ3EiOErzjdIZrjysVVmJ4uu1QWfCDss5LypA5OXvrMje5Ym5z6V6RLyJ2eF87lasX7t6a0AnFvZblg==}
@@ -1963,6 +1971,8 @@ snapshots:
       nodemailer: 10.5.0
       punycode.js: 2.3.1
       tlds: 1.261.0
+
+  marked@18.4.0: {}
 
   mute-stream@4.0.0: {}
 

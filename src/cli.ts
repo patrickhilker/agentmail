@@ -122,12 +122,13 @@ export function buildProgram(): Command {
     .option("--subject <text>", "subject (default with --in-reply-to: Re: <original>)")
     .option("--body <text>", "message body")
     .option("--body-file <path>", "read the body from a file")
+    .option("--markdown", "body is Markdown: also send it as rendered HTML")
     .option("--in-reply-to <id>", "answer this message (sets threading headers; default recipient: original sender)")
     .option("--reply-to <addresses...>", "Reply-To header: replies go to these addresses instead of the sender")
     .option("--attach <paths...>", "attach files")
     .action(
       async (
-        opts: { from: string; fromName?: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; inReplyTo?: string; replyTo?: string[]; attach?: string[] },
+        opts: { from: string; fromName?: string; to?: string[]; cc?: string[]; subject?: string; body?: string; bodyFile?: string; markdown?: boolean; inReplyTo?: string; replyTo?: string[]; attach?: string[] },
         cmd: Command,
       ) => {
         let body = opts.body;
@@ -137,7 +138,7 @@ export function buildProgram(): Command {
         const result = await withSession((s) =>
           sendMail(
             s,
-            { from: opts.from, fromName: opts.fromName, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, inReplyTo: opts.inReplyTo, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
+            { from: opts.from, fromName: opts.fromName, to: opts.to ?? [], cc: opts.cc ?? [], subject: opts.subject, body, markdown: opts.markdown === true, inReplyTo: opts.inReplyTo, replyTo: opts.replyTo, attachments: opts.attach ?? [] },
             createSmtpTransport(s.config),
           ),
         );

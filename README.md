@@ -162,6 +162,7 @@ Add `--json` to any command for machine-readable output. `agentmail <command> --
 | `thread <id>` | Show the whole conversation, oldest first, including your sent replies. |
 | `wait --to <a> [--from <t>] [--subject <t>] [--timeout 120]` | Block until an unread mail to the address arrives, then show it (exit code 3 on timeout). |
 | `send --from <identity> --to <a> --subject <s> --body <t>` | Send a mail. Body also via `--body-file` or stdin; `--cc`, `--attach <file>`, `--from-name <n>` for a different sender name on this mail. |
+| `send … --markdown` | The body is Markdown: it goes out as plain text plus a rendered HTML part, so mail clients show headings, lists and links. Raw HTML in the body is shown as text. |
 | `send --from <identity> --in-reply-to <id> --body <t>` | Reply in the thread to the original sender. |
 | `send … --reply-to <address>` | Set a Reply-To header so answers go to that address (e.g. yours) instead of the identity. |
 | `attachment save <id> [--out <dir>]` | Save all attachments of a mail. |
